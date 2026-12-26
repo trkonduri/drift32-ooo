@@ -1,14 +1,18 @@
 # Drift32-OOO
 
-A 32-bit RV32I processor in SystemVerilog that can dispatch and retire two instructions per cycle. It runs the same bare-metal Minefield and Dhrystone programs as [Drift32](https://github.com/trkonduri/drift32).
+A 32-bit RISC-V processor in SystemVerilog with RV32I and optional RV32G builds that can dispatch and retire two instructions per cycle. It runs the same bare-metal Minefield and Dhrystone programs as [Drift32](https://github.com/trkonduri/drift32).
 
 [C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [Reports](results.txt)
 
 ![Parametric RV32I core with registered memory path](architecture.svg)
 
+## RV32G build
+
+Run **`make test-g`** for the RV32G simulator, compiled demo and directed and randomized tests. Run `make dhrystone-g` for the separately compiled integer benchmark. [RV32G design and results](RV32G.md) covers the serialized execution path, atomics, floating-point behavior, verification scope and limitations. The default `make` target still builds RV32I. The schematic, waveforms and 45 nm estimates below describe the base build.
+
 ## Configuration
 
-The default is a dual-dispatch RV32I CPU. Parameter widths are in bits. Increase a width by one to double that structure. The data path and ISA remain 32-bit.
+The default is a dual-dispatch RV32I CPU. Parameter widths are in bits. Increase a width by one to double that structure. Integer registers remain 32-bit. The G build adds a 64-bit floating-point register file.
 
 | Parameter | Default | Meaning |
 |---|---:|---|
@@ -61,7 +65,7 @@ Yosys inserts 177 latch-based Nangate CLKGATE_X8 cells for groups of at least ei
 - **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement. The returning load tag also wakes consumers and selects the registered LSU result during ROB writeback. Retirement releases matching source tags to use the committed register file.
 - Retirement updates architectural state in order. A wrong next PC discards younger work at retirement. One store can drain from either retirement slot. The next store can replace it on the same edge. An occupancy bit lets address calculation proceed in parallel with the commit decision. Console reads also wait for the head to avoid consuming input on a wrong path.
 
-The model assumes 64 KiB of little-endian RAM with fixed latency and separate instruction and data ports. Word addresses 0x10000 and 0x10004 provide console output and input. Faults, ECALL and EBREAK halt at the head. There is no privileged mode, multiply extension or OS.
+The model assumes 64 KiB of little-endian RAM with fixed latency and separate instruction and data ports. Word addresses 0x10000 and 0x10004 provide console output and input. Faults, ECALL and EBREAK halt at the head. Neither build includes privileged mode or an OS. The G build enables multiplication.
 
 ## Reproduce on Linux
 
@@ -83,7 +87,7 @@ The Dhrystone, variants and PPA targets need network access for hash-checked inp
 
 The tests cover six game replays, dependencies within a dispatch pair, ROB wraparound, wrong-path stores and input, precise faults and 24,000 generated instructions across 12 seeds. [The reference interpreter](verify.py) checks retired PCs, register results and memory effects. It matched 256,199 game retirements and 791,972 Dhrystone retirements including setup and validation.
 
-## Measured IPC
+## RV32I measured IPC
 
 Each run uses the same program binaries. Dhrystone counts 790,571 retirements within 1,000 loop iterations. The Minefield win retires 256,199 instructions. All five configurations matched 791,972 Dhrystone retirements including setup and validation. [variants.sh](variants.sh) specifies every override.
 
@@ -97,7 +101,7 @@ Each run uses the same program binaries. Dhrystone counts 790,571 retirements wi
 
 Adding L2 to L1 raised IPC by 10.3% on Dhrystone and 0.7% on Minefield. The default hierarchy recorded 19,991 Dhrystone L2 hits and 21,013 last-level misses, including speculative accesses. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption cost cycles compared with that baseline.
 
-## 45 nm pre-layout estimates
+## RV32I 45 nm pre-layout estimates
 
 | Default cache system | Highest passing MHz | Cell area, mm² | Dhrystone mW/GHz | Minefield mW/GHz |
 |---|---:|---:|---:|---:|

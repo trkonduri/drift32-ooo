@@ -5,7 +5,10 @@ import subprocess as sp
 import sys
 
 root = Path(__file__).resolve().parent
-build = root/'build45'/'dhry'
+g = '--rv32g' in sys.argv
+build = root/'build45'/('dhry-g' if g else 'dhry')
+cpu = 'generic_rv32+m+a+f+d+zicsr+zifencei' if g else 'generic_rv32'
+sim = root/('build45/rv32g/Vcore' if g else 'obj_dir/Vcore')
 build.mkdir(exist_ok=True, parents=True)
 base = 'https://raw.githubusercontent.com/sifive/benchmark-dhrystone/0ddff533cc9052c524990d5ace4560372053314b/'
 def run(*args):
@@ -64,12 +67,12 @@ int strcmp(const char *a, const char *b) {
 }
 """)
 zig=[sys.executable,'-m','ziglang']
-run(*zig,'cc','-target','riscv32-freestanding','-mcpu=generic_rv32','-std=gnu89',
+run(*zig,'cc','-target','riscv32-freestanding','-mcpu='+cpu,'-std=gnu89',
     '-Wno-deprecated-non-prototype','-O2','-fno-builtin','-nostdlib','-DTIME',
     '-DDHRY_ITERS=1000','-T'+str(root/'link.ld'),root/'start.S','dhry_1.c','dhry_2.c',
     'strings.c','-o','dhry.elf')
 run(*zig,'objcopy','-O','binary','dhry.elf','dhry.bin')
-r=sp.run([root/'obj_dir/Vcore','','dhry.bin','activity.tcl','--region'],
+r=sp.run([sim,'','dhry.bin','activity.tcl','--region'],
          cwd=build,check=True,capture_output=True,text=True)
 if r.stdout!='P':
     sys.exit('Dhrystone validation failed')

@@ -36,9 +36,25 @@ module core #(
   // adder can run in parallel with retirement and store-drain decisions.
   logic held;
 
+  // Serialize extension operations. Fetch stops until the isolated ROB
+  // entry retires, including across a two-beat double store or atomic RMW.
+  function automatic is_g(input [31:0] i);
+    is_g=0;
+`ifdef RV32G
+    case(i[6:0])
+      7'h33: is_g=i[31:25]==1;
+      7'h73: is_g=i[14:12]!=0;
+      7'h0f: is_g=i[14:12]==1;
+      7'h07,7'h27,7'h2f,7'h43,7'h47,7'h4b,7'h4f,7'h53: is_g=1;
+      default: ;
+    endcase
+`endif
+  endfunction
   function automatic [4:0] dest(input [31:0] i);
     case(i[6:0])
       7'h37,7'h17,7'h13,7'h33,7'h03,7'h6f,7'h67: dest=i[11:7];
+      7'h73,7'h2f: dest=is_g(i) ? i[11:7] : 0;
+      7'h53: dest=is_g(i) && (i[31:27]==20 || i[31:27]==24 || i[31:27]==28) ? i[11:7] : 0;
       default: dest=0;
     endcase
   endfunction
@@ -55,7 +71,7 @@ module core #(
     endcase
   endfunction
   function automatic is_mem(input [31:0] i);
-    is_mem=i[6:0]==3 || i[6:0]==7'h23 || i[6:0]==7'h0f;
+    is_mem=i[6:0]==3 || i[6:0]==7'h23 || (i[6:0]==7'h0f && !is_g(i));
   endfunction
 
   // Retirement checks the oldest two results, in program order. If a prediction
@@ -115,8 +131,9 @@ module core #(
   endfunction
   wire [31:0] next0=predict(pc,ins), next1=predict(pc+4,ins1);
   wire [T:0] remaining=count-{{(T-1){1'b0}},pops};
-  wire push0=run && remaining<N[T:0];
-  wire push1=push0 && remaining<N[T:0]-1'b1 && next0==pc+4;
+  wire serial=valid[head] && is_g(wb_ins);
+  wire push0=run && !serial && (!is_g(ins) || count==0) && remaining<N[T:0];
+  wire push1=push0 && !is_g(ins) && !is_g(ins1) && remaining<N[T:0]-1'b1 && next0==pc+4;
   // If a pair contains two hints, apply the younger one.
   wire hint1=push1 && (call_x1(ins1) || ins1==32'h8067);
   always_ff @(posedge clk) begin
@@ -200,7 +217,7 @@ module core #(
     for(int age=0; age<N; age++) begin
       k=head+age[T-1:0];
       if(valid[k]) begin
-        if(!memory[k] && !done[k] && awake[k]) begin
+        if(!serial && !memory[k] && !done[k] && awake[k]) begin
           if(!k[0] && !v0) begin e0=k; v0=1; end
           if( k[0] && !v1) begin e1=k; v1=1; end
         end
@@ -237,12 +254,24 @@ module core #(
   assign issue[2]=run && !busy && (!held || (draining && store[m])) && vm && !sent[m] && awake[m] &&
                   ((!fence && (!load || ram)) || m==head);
   wire request=issue[2] && load && !mbad;
+  wire cache_read;
+  wire [31:0] g_addr,g_data,g_val;
+  wire g_rd,g_wr,g_finish,g_bad;
+`ifdef RV32G
+  g_unit extension(.clk(clk),.reset(reset),.active(serial && !done[head] && !reset),
+    .i(wb_ins),.a(rf[wb_ins[19:15]]),.b(rf[wb_ins[24:20]]),.data(data),
+    .invalidate(draining),.addr(g_addr),.out_data(g_data),.rd(g_rd),.wr(g_wr),
+    .finish(g_finish),.bad(g_bad),.val(g_val));
+`else
+  assign {g_addr,g_data,g_val,g_rd,g_wr,g_finish,g_bad}='0;
+`endif
+  assign addr=serial ? g_addr : draining ? store_addr : read_addr;
+  assign wd=serial ? g_data : store_data;
+  assign we=g_wr ? 4'hf : draining ? store_mask : 0;
+  assign mem_read=g_rd || cache_read;
   data_cache #(LEVELS,L1_BITS,L2_BITS,MEM_CYCLES) hierarchy(
-    clk,reset,redirect || trap,request,ea,data,store_addr,draining,store_data,store_mask,
-    busy,response,mem_read,read_addr,result,l1_hit,l2_hit,miss);
-  assign addr=draining ? store_addr : read_addr;
-  assign wd=store_data;
-  assign we=draining ? store_mask : 0;
+    clk,reset,redirect || trap,request,ea,data,addr,draining || g_wr,wd,we,
+    busy,response,cache_read,read_addr,result,l1_hit,l2_hit,miss);
   always_ff @(posedge clk) begin
     if(reset || redirect) held<=0;
     else if(issue[2] && store[m]) held<=1;
@@ -298,6 +327,10 @@ module core #(
           src_b[j]<=release_tag(src_b[j]);
         end
 
+        if(serial && !done[head] && g_finish) begin
+          done[head]<=1; value[head]<=g_val;
+          fault[head]<=g_bad; actual[head]<=wb_pc+4;
+        end
         // Up to two integer results and a pipelined load return per cycle.
         if(issue[0]) begin
           done[e0]<=1; value[e0]<=r0; actual[e0]<=n0; fault[e0]<=bad0;
@@ -356,6 +389,7 @@ module core #(
     assert(!pending || (valid[load_tag] && !done[load_tag]));
     assert(!mem_read || addr<65536 || request_tag==head);
     assert(used<=count);
+    assert(!serial || (count==1 && !busy && !held && !pending));
     assert(!vm || (valid[m] && memory[m] && !sent[m]));
     assert(!busy || (valid[request_tag] && !done[request_tag]));
     assert(!redirect || issue==0);

@@ -50,3 +50,28 @@ variants: dhrystone
 .PHONY: example
 example: obj_dir/Vcore
 	bash example.sh
+
+.PHONY: rv32g test-g
+rv32g: build45/rv32g/Vcore
+
+build45/rv32g/Vcore: core.sv integer.sv cache.sv g_unit.sv rv_fp.sv sim.cpp
+	mkdir -p build45
+	$(VERILATOR) -DRV32G --cc --exe --build --assert -j 4 --Mdir build45/rv32g --top-module core $(filter %.sv,$^) $(CURDIR)/sim.cpp
+
+test-g: demo-g game.bin
+	python3 test_g.py
+	SIM=build45/rv32g/Vcore python3 -c "from verify import compare,WIN; print('G build Minefield matched',compare('game.bin',WIN),'retirements')"
+
+.PHONY: demo-g check-g
+demo-g: rv32g
+	$(ZIG) cc -target riscv32-freestanding -mcpu=generic_rv32+m+a+f+d+zicsr+zifencei -mabi=ilp32d -nostdlib -Tlink.ld example_g.S -o build45/rv32g/demo.elf
+	$(ZIG) objcopy -O binary build45/rv32g/demo.elf build45/rv32g/demo.bin
+	TRACE=1 build45/rv32g/Vcore '' build45/rv32g/demo.bin
+
+check-g:
+	yosys -p 'read_verilog -sv -DRV32G core.sv cache.sv integer.sv rv_fp.sv g_unit.sv; hierarchy -check -top core; proc; check -assert'
+
+.PHONY: dhrystone-g
+dhrystone-g: rv32g
+	python3 dhrystone.py --rv32g
+	SIM=build45/rv32g/Vcore python3 verify.py build45/dhry-g/dhry.bin

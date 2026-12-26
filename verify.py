@@ -1,4 +1,4 @@
-"""Independent sequential RV32I checker. Consume Verilator retire events in order."""
+"""Independent sequential RV32IM checker. Consume Verilator retire events in order."""
 import os
 from pathlib import Path
 import subprocess
@@ -61,6 +61,14 @@ def compare(image, keys='', *, expect_fault=False, log=None):
                 off = ((w>>31)<<12) | ((w>>7&1)<<11) | ((w>>25&63)<<5) | ((w>>8&15)<<1)
                 if [a==b, a!=b, False, False, sx(a)<sx(b), sx(a)>=sx(b), a<b, a>=b][f]:
                     nxt = pc + sx(off, 13)
+            elif op == 51 and w>>25 == 1:
+                left,right=sx(a),sx(b)
+                q=abs(left)//abs(right) if b else 0
+                if (left<0)!=(right<0):
+                    q=-q
+                v=[a*b,left*right>>32,left*b>>32,a*b>>32,
+                   q if b else MASK,a//b if b else MASK,
+                   left-q*right,a%b if b else a][f]
             elif op in (19, 51):
                 if op == 19:
                     b = imm & MASK
