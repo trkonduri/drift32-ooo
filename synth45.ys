@@ -1,0 +1,10 @@
+read_liberty -lib -ignore_miss_func ng.lib
+read_verilog -sv integer.sv core.sv
+synth -flatten -top core -noabc
+dfflibmap -liberty ng.lib
+abc -liberty ng.lib -constr abc.constr
+chtype -set NOR4_X2 t:NOR4_X1
+clean
+check -assert
+stat -liberty ng.lib
+write_verilog -simple-lhs -noattr -noexpr -nodec mapped.v

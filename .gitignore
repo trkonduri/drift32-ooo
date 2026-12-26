@@ -1,0 +1,8 @@
+obj_dir/
+.venv/
+game.bin
+game.elf
+.codex/
+/build45/
+/timing.vcd
+__pycache__/

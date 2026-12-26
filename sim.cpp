@@ -1,0 +1,125 @@
+#include "Vcore.h"
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+// The harness owns unified RAM; read ports are combinational. CLI:
+// Vcore [key_sequence [rom.bin [activity.tcl [--region]]]]
+struct Activity {
+    unsigned high[96]{}, changes[96]{}, prev[3]{};
+    unsigned n = 0;
+    void sample(const Vcore &cpu) {
+        unsigned v[] = {cpu.ins, cpu.ins1, cpu.data};
+        for (unsigned i=0;i<96;i++) {
+            high[i]+=(v[i/32]>>(i%32))&1;
+            if (n) changes[i]+=((prev[i/32]^v[i/32])>>(i%32))&1;
+        }
+        for(int j=0;j<3;j++) prev[j]=v[j];
+        n++;
+    }
+    bool save(const char *path) const {
+        if(n<2) return false;
+        std::ofstream out(path);
+        const char *signals[]={"ins","ins1","data"};
+        for(unsigned i=0;i<96;i++)
+            out<<"set_power_activity -input_ports [get_ports {"<<signals[i/32]
+               <<"["<<i%32<<"]}] -activity "<<double(changes[i])/(n-1)
+               <<" -duty "<<double(high[i])/n<<"\n";
+        return out.good();
+    }
+};
+
+int main(int argc,char **argv) {
+    std::array<uint32_t,16384> ram{};
+    std::ifstream rom(argc>2?argv[2]:"game.bin",std::ios::binary);
+    if(!rom || !rom.read((char*)ram.data(),65536).gcount() || rom.peek()!=EOF)
+        return 2;
+    Vcore cpu;
+    auto tick=[&] {cpu.clk=1;cpu.eval();cpu.clk=0;cpu.eval();};
+    cpu.reset=1; tick(); cpu.reset=0;
+    const bool trace=std::getenv("TRACE")!=nullptr;
+    const bool region=argc>4 && std::string(argv[4])=="--region";
+    bool measuring=!region, finished=false;
+    std::string keys=argc>1?argv[1]:"";
+    size_t index=0;
+    Activity activity;
+    unsigned cycles=0,retired=0,dual=0,redirects=0,full=0;
+    auto fetch=[&](uint32_t p){return p<65536 ? ram[p/4] : 0u;};
+    for(unsigned step=1;step<=10000000;step++) {
+        cpu.ins=fetch(cpu.pc);
+        cpu.ins1=fetch(cpu.pc+4);
+        cpu.data=0;
+        cpu.eval();
+        if(cpu.trap) {
+            if(cpu.wb_ins!=0x00100073) {
+                std::cerr<<"Trap at PC "<<std::hex<<cpu.wb_pc<<" ins "<<cpu.wb_ins<<"\n";
+                return 1;
+            }
+            if(region && !finished) return 5;
+            if(argc>3 && !activity.save(argv[3])) return 4;
+            std::cerr<<retired<<" instructions, "<<cycles<<" cycles, IPC "
+                     <<(cycles ? double(retired)/cycles : 0)<<", dual "<<dual
+                     <<", redirects "<<redirects<<", ROB full "<<full<<"\n";
+            return 0;
+        }
+        unsigned addr=cpu.addr;
+        if(cpu.mem_read) {
+            if(addr==65540) {
+                char c;
+                if(argc>1) {
+                    if(index==keys.size()) return 3;
+                    c=keys[index++];
+                } else if(!(std::cin>>c)) return 3;
+                cpu.data=static_cast<unsigned char>(c);
+            } else if(addr<65536) cpu.data=ram[addr/4];
+            else return 6;
+            cpu.eval();
+        }
+        if(cpu.we) {
+            if(addr==65536) std::cout<<char(cpu.wd)<<std::flush;
+            else if(addr<65536) {
+                auto &word=ram[addr/4];
+                for(unsigned i=0;i<4;i++) if(cpu.we&(1u<<i)) {
+                    unsigned mask=255u<<(8*i);
+                    word=(word&~mask)|(cpu.wd&mask);
+                }
+            } else return 6;
+        }
+        if(trace) {
+            uint32_t ips[]={cpu.ip0,cpu.ip1,cpu.ipm};
+            for(int j=0;j<3;j++) if(cpu.issue&(1<<j))
+                std::cerr<<"I "<<step<<" "<<j<<" "<<ips[j]<<"\n";
+            if(cpu.we) std::cerr<<"S "<<step<<" "<<addr<<" "<<cpu.wd<<" "<<unsigned(cpu.we)<<"\n";
+            if(cpu.mem_read) std::cerr<<"L "<<step<<" "<<addr<<" "<<cpu.data<<"\n";
+        }
+        // For ROI mode, count instruction slots in order even when a marker
+        // shares a bundle. Time and activity cover [start edge, end edge).
+        unsigned in_bundle=0;
+        for(unsigned j=0;j<unsigned(cpu.retire)+cpu.retire1;j++) {
+            uint32_t i=j?cpu.wb_ins1:cpu.wb_ins;
+            if(trace) std::cerr<<"R "<<step<<" "<<(j?cpu.wb_pc1:cpu.wb_pc)
+                               <<" "<<unsigned(j?cpu.wb_rd1:cpu.wb_rd)
+                               <<" "<<(j?cpu.wb_val1:cpu.wb_val)<<"\n";
+            if(region && i==0x12300013) {
+                if(measuring || finished) return 5;
+                measuring=true;
+            } else if(region && i==0x45600013) {
+                if(!measuring) return 5;
+                measuring=false; finished=true;
+            } else if(measuring) {
+                ++retired; ++in_bundle;
+            }
+        }
+        dual+=in_bundle==2;
+        if(measuring) {
+            if(argc>3) activity.sample(cpu);
+            cycles++; redirects+=cpu.redirect; full+=cpu.count==8;
+        }
+        tick();
+    }
+    std::cerr<<"Timeout at "<<cpu.pc<<"\n";
+    return 7;
+}

@@ -1,0 +1,39 @@
+   Chip area for module '\core': 58085.090000
+game
+256199 instructions, 165090 cycles, IPC 1.55187, dual 103668, redirects 4474, ROB full 2824
+300 MHz, slack in ns, power in W
+                                    0.13448   slack (MET)
+worst slack 0.134481
+_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
+Group                    Internal    Switching      Leakage        Total
+Total                3.426292e-02 1.088240e-02 1.245453e-03 4.639078e-02 100.0%
+312 MHz, slack in ns, power in W
+                                    0.00628   slack (MET)
+worst slack 0.006276
+_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
+Group                    Internal    Switching      Leakage        Total
+Total                3.563296e-02 1.131745e-02 1.245453e-03 4.819587e-02 100.0%
+313 MHz, slack in ns, power in W
+worst slack -0.003964
+_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
+Group                    Internal    Switching      Leakage        Total
+Total                3.574717e-02 1.135382e-02 1.245453e-03 4.834644e-02 100.0%
+dhry
+790571 instructions, 667427 cycles, IPC 1.18451, dual 294218, redirects 28033, ROB full 54006
+300 MHz, slack in ns, power in W
+                                    0.13448   slack (MET)
+worst slack 0.134481
+_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
+Group                    Internal    Switching      Leakage        Total
+Total                3.411054e-02 1.082853e-02 1.245453e-03 4.618452e-02 100.0%
+312 MHz, slack in ns, power in W
+                                    0.00628   slack (MET)
+worst slack 0.006276
+_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
+Group                    Internal    Switching      Leakage        Total
+Total                3.547421e-02 1.126171e-02 1.245453e-03 4.798137e-02 100.0%
+313 MHz, slack in ns, power in W
+worst slack -0.003964
+_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
+Group                    Internal    Switching      Leakage        Total
+Total                3.558826e-02 1.129782e-02 1.245453e-03 4.813154e-02 100.0%
