@@ -1,0 +1,98 @@
+
+File: build45/example/start.o
+
+Relocation section '.rela.start' at offset 0x44 contains 1 entry:
+ Offset     Info    Type            Sym.Value  Sym. Name + Addend
+00000004  00000613 R_RISCV_CALL_PLT  00000000   play + 0
+
+File: build45/example/example.o
+
+Relocation section '.rela.text' at offset 0x88 contains 2 entries:
+ Offset     Info    Type            Sym.Value  Sym. Name + Addend
+00000024  00000813 R_RISCV_CALL_PLT  00000000   plus7 + 0
+00000038  00000913 R_RISCV_CALL_PLT  00000008   times5 + 0
+
+Symbol table '.symtab' contains 11 entries:
+   Num:    Value  Size Type    Bind   Vis      Ndx Name
+     0: 00000000     0 NOTYPE  LOCAL  DEFAULT  UND
+     1: 00000000     0 NOTYPE  LOCAL  DEFAULT    1 $x.0
+     2: 00000000     0 NOTYPE  LOCAL  DEFAULT  ABS $d.1
+     3: 00000000     0 FILE    LOCAL  DEFAULT  ABS example.c
+     4: 00000010     0 NOTYPE  LOCAL  DEFAULT    1 $x.0
+     5: 0000007b     0 NOTYPE  LOCAL  DEFAULT    3 $d.1
+     6: 00000000     0 NOTYPE  LOCAL  DEFAULT  ABS $d.2
+     7: 00000000     0 NOTYPE  GLOBAL DEFAULT    1 _start
+     8: 00000024    64 FUNC    GLOBAL DEFAULT    1 play
+     9: 00000010     8 FUNC    GLOBAL DEFAULT    1 plus7
+    10: 00000018    12 FUNC    GLOBAL DEFAULT    1 times5
+000000 37 01 01 00 97 00 00 00 e7 80 00 02 73 00 10 00
+000010 13 05 75 00 67 80 00 00 93 15 25 00 33 85 a5 00
+000020 67 80 00 00 13 01 01 ff 23 26 11 00 23 24 81 00
+000030 13 05 30 02 97 00 00 00 e7 80 c0 fd 37 14 00 00
+000040 23 20 a4 00 13 05 90 00 97 00 00 00 e7 80 00 fd
+000050 23 22 a4 00 83 20 c1 00 03 24 81 00 13 01 01 01
+000060 67 80 00 00
+000064
+I 2 0 0
+I 2 1 4
+I 3 0 8
+I 3 1 12
+R 3 0 2 65536
+R 3 4 1 4
+R 4 8 1 12
+I 6 0 36
+I 7 1 48
+I 7 2 40
+R 7 36 2 65520
+I 8 0 52
+I 8 2 44
+S 8 65532 12 15
+R 8 40 0 4
+I 9 0 60
+I 9 1 56
+S 9 65528 0 15
+R 9 44 0 12
+R 9 48 10 35
+R 10 52 1 52
+R 10 56 1 60
+I 12 0 16
+I 12 1 20
+R 13 16 10 42
+R 13 20 0 24
+I 15 0 60
+I 16 0 68
+I 16 1 72
+I 16 2 64
+R 16 60 8 4096
+I 17 0 76
+I 17 2 80
+S 17 4096 42 15
+R 17 64 0 24
+R 17 68 10 9
+R 18 72 1 72
+R 18 76 1 80
+I 20 0 24
+I 21 0 32
+I 21 1 28
+R 21 24 11 36
+R 22 28 10 45
+R 22 32 0 36
+I 24 2 80
+I 25 1 92
+S 25 4100 45 15
+R 25 80 0 36
+I 26 1 100
+I 26 2 84
+I 27 0 104
+I 27 1 108
+I 28 0 96
+I 28 2 88
+I 29 0 112
+R 29 84 1 12
+I 30 1 116
+R 31 88 8 0
+R 31 92 2 65536
+R 32 96 0 100
+I 34 0 12
+I 34 1 16
+24 instructions, 34 cycles, IPC 0.705882, dual 8, redirects 6, ROB full 5, L1 2, L2 0, misses 0

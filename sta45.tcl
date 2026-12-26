@@ -10,7 +10,8 @@ set_input_transition 0.05 $io
 set_clock_transition 0.05 [get_clocks cpu]
 set_load 5 [all_outputs]
 set_clock_uncertainty -setup 0.1 [get_clocks cpu]
-check_setup
+check_setup -verbose
+report_checks -to [get_ports mem_read] -format end -digits 6
 report_checks -digits 5 -fields {slew capacitance}
 report_worst_slack -digits 6
 report_checks -path_delay min -format end -digits 6

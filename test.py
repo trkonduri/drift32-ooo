@@ -49,15 +49,28 @@ def store(b, a, n, f=2):
 
 
 # Load x1, capture its old version in x2, then overwrite x1. The younger
-# writers must execute while the load's dependent consumer is still waiting.
+# writer can issue during a miss. The consumer must see the returning load.
 example = [load(1,0,128), addi(2,1,7), addi(1,0,35), addi(3,1,0),
            0x00310233, store(4,0,132)]
 trace = execute(example)
 issued = {int(p):int(c) for typ,c,unit,p in (l.split() for l in trace if l.startswith('I '))}
 commits = [int(l.split()[2]) for l in trace if l.startswith('R ')]
-assert issued[8] < issued[4] and commits == list(range(0,24,4))
+assert issued[8] < issued[4] and issued[4] == 1+int(next(l for l in trace if l.startswith("L ")).split()[1]) and commits == list(range(0,24,4))
 assert any(l.endswith(' 132 42 15') and l.startswith('S ') for l in trace)
-print('PASS: younger PC 8 issued at cycle',issued[8], 'before PC 4 at', issued[4])
+print('PASS: refill forwarding with two versions of x1')
+# A draining store blocks the load port but not independent integer work.
+blocked = execute([store(0,0,128), load(1,0,128), addi(2,0,42)])
+times = {int(p):int(c) for typ,c,unit,p in (l.split() for l in blocked if l.startswith('I '))}
+assert times[8] < times[4]
+assert [int(l.split()[2]) for l in blocked if l.startswith('R ')] == [0,4,8]
+print('PASS: younger PC 8 issued at cycle',times[8], 'before PC 4 at', times[4])
+# Retire a store in slot one and replace its buffer while it drains.
+burst = execute([addi(2,0,42), store(0,0,128), store(2,0,132), load(3,0,132)])
+writes = [int(l.split()[1]) for l in burst if l.startswith('S ')]
+assert writes[0] == int(next(l for l in burst if l.startswith('R ')).split()[1])
+assert writes[1] == writes[0]+1
+# JAL x1,+8 then RET to the break at PC 4.
+execute([0x008000ef, BREAK, 0x00008067])
 if sys.argv[1:]==['--trace']:
     print('\n'.join(trace))
 

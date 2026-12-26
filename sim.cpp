@@ -1,4 +1,7 @@
 #include "Vcore.h"
+#if VM_TRACE
+#include "verilated_vcd_c.h"
+#endif
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -37,16 +40,37 @@ int main(int argc,char **argv) {
     std::ifstream rom(argc>2?argv[2]:"game.bin",std::ios::binary);
     if(!rom || !rom.read((char*)ram.data(),65536).gcount() || rom.peek()!=EOF)
         return 2;
+#if VM_TRACE
+    Verilated::traceEverOn(true);
+    VerilatedVcdC waves;
+    uint64_t stamp=0;
+#endif
     Vcore cpu;
-    auto tick=[&] {cpu.clk=1;cpu.eval();cpu.clk=0;cpu.eval();};
-    cpu.reset=1; tick(); cpu.reset=0;
+#if VM_TRACE
+    cpu.trace(&waves,99);
+    waves.set_time_resolution("1ps");
+    waves.open("cache.vcd");
+    std::ofstream samples("build45/samples.txt");
+#endif
+    auto tick=[&] {
+#if VM_TRACE
+        waves.dump(stamp);
+#endif
+        cpu.clk=1;cpu.eval();
+#if VM_TRACE
+        waves.dump(stamp+500);
+        stamp+=1000;
+#endif
+        cpu.clk=0;cpu.eval();
+    };
+    cpu.reset=1; cpu.eval(); tick(); cpu.reset=0;
     const bool trace=std::getenv("TRACE")!=nullptr;
     const bool region=argc>4 && std::string(argv[4])=="--region";
     bool measuring=!region, finished=false;
     std::string keys=argc>1?argv[1]:"";
     size_t index=0;
     Activity activity;
-    unsigned cycles=0,retired=0,dual=0,redirects=0,full=0;
+    unsigned cycles=0,retired=0,dual=0,redirects=0,full=0,l1=0,l2=0,misses=0;
     auto fetch=[&](uint32_t p){return p<65536 ? ram[p/4] : 0u;};
     for(unsigned step=1;step<=10000000;step++) {
         cpu.ins=fetch(cpu.pc);
@@ -54,6 +78,10 @@ int main(int argc,char **argv) {
         cpu.data=0;
         cpu.eval();
         if(cpu.trap) {
+#if VM_TRACE
+            waves.dump(stamp);
+            waves.close();
+#endif
             if(cpu.wb_ins!=0x00100073) {
                 std::cerr<<"Trap at PC "<<std::hex<<cpu.wb_pc<<" ins "<<cpu.wb_ins<<"\n";
                 return 1;
@@ -62,7 +90,7 @@ int main(int argc,char **argv) {
             if(argc>3 && !activity.save(argv[3])) return 4;
             std::cerr<<retired<<" instructions, "<<cycles<<" cycles, IPC "
                      <<(cycles ? double(retired)/cycles : 0)<<", dual "<<dual
-                     <<", redirects "<<redirects<<", ROB full "<<full<<"\n";
+                     <<", redirects "<<redirects<<", ROB full "<<full<<", L1 "<<l1<<", L2 "<<l2<<", misses "<<misses<<"\n";
             return 0;
         }
         unsigned addr=cpu.addr;
@@ -78,6 +106,12 @@ int main(int argc,char **argv) {
             else return 6;
             cpu.eval();
         }
+#if VM_TRACE
+        samples<<step<<" "<<unsigned(cpu.issue)<<" "<<cpu.ipm<<" "<<unsigned(cpu.l1_hit)
+               <<" "<<unsigned(cpu.l2_hit)<<" "<<unsigned(cpu.miss)<<" "<<unsigned(cpu.mem_read)
+               <<" "<<cpu.addr<<" "<<unsigned(cpu.we)<<" "<<unsigned(cpu.retire+cpu.retire1)
+               <<" "<<unsigned(cpu.count)<<" "<<cpu.data<<" "<<cpu.wd<<"\n";
+#endif
         if(cpu.we) {
             if(addr==65536) std::cout<<char(cpu.wd)<<std::flush;
             else if(addr<65536) {
@@ -116,7 +150,7 @@ int main(int argc,char **argv) {
         dual+=in_bundle==2;
         if(measuring) {
             if(argc>3) activity.sample(cpu);
-            cycles++; redirects+=cpu.redirect; full+=cpu.count==8;
+            cycles++; redirects+=cpu.redirect; full+=cpu.full; l1+=cpu.l1_hit; l2+=cpu.l2_hit; misses+=cpu.miss;
         }
         tick();
     }

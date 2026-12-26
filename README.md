@@ -2,50 +2,111 @@
 
 A 32-bit RV32I processor in SystemVerilog that can dispatch and retire two instructions per cycle. It runs the same bare-metal Minefield and Dhrystone programs as [Drift32](https://github.com/trkonduri/drift32).
 
-## See instructions execute out of order
+[C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [Reports](results.txt)
 
-Run `python3 test.py --trace` after building. A load produces the first version of x1. The instruction at PC 4 needs that value, so it waits. PC 8 writes a new version of x1 and issues in cycle 3, one cycle ahead of PC 4. Both retire in program order in cycle 5. The final store writes 42 in cycle 8.
+![Parametric RV32I core with registered memory path](architecture.svg)
 
-![Core schematic and cycle-by-cycle forwarding example](architecture.svg)
+## Configuration
+
+The default is a dual-dispatch RV32I CPU. Parameter widths are in bits. Increase a width by one to double that structure. The data path and ISA remain 32-bit.
+
+| Parameter | Default | Meaning |
+|---|---:|---|
+| ROB_BITS | 3 | 4, 8 or 16 ROB entries for widths 2, 3 or 4 |
+| BHT_BITS | 7 | 128 branch counters, supported widths 2 through 10 |
+| LEVELS | 2 | 0 for delayed RAM, 1 for L1 only, 2 for L1 and L2 |
+| L1_BITS | 4 | 16 direct-mapped words, 64 bytes |
+| L2_BITS | 6 | 64 direct-mapped words, 256 bytes |
+| MEM_CYCLES | 6 | Positive refill delay after a last-level miss |
+
+Use 1 ≤ L1_BITS < L2_BITS ≤ 13. The small default data caches keep flip-flop synthesis tractable. Fetch still uses separate ideal instruction ports. Rebuild explicitly after changing parameters. The benchmark and waveform targets assume the defaults, so rebuild those before running them.
+
+```sh
+make -B obj_dir/Vcore PARAMS="-GROB_BITS=4 -GBHT_BITS=8 -GL1_BITS=5 -GL2_BITS=7"
+make -B obj_dir/Vcore
+```
+
+## Memory path
+
+The previous critical path ran from the ROB head through memory selection to mem_read. A FIFO now tracks memory tags at dispatch. Its first tag identifies the oldest unissued operation. The cache registers the address before lookup. At 270 MHz mem_read has 2.002 ns of slack, up from 0.065 ns. The new worst path runs from a source tag to a ROB fault bit.
+
+[cache.sv](cache.sv) implements a blocking, single-outstanding data hierarchy. An L1 hit responds one cycle after issue, an L2 hit after two and a cold miss after eight by default. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
+
+## Read the simulation
+
+![37 cycles from the conflict test](waveform.svg)
+
+Open [cache.vcd](cache.vcd) in GTKWave for all RTL signals. The chart samples the settled inputs before each rising edge after reset. The 1 ns simulation period is illustrative. Orange marks misses and stores, green marks hits. A miss pulse starts a refill. RAM read pulses appear only when external data is consumed in this test.
+
+| Cycle | Observed behavior |
+|---|---|
+| 2–4 | Load address 128. An independent ADDI issues in C3. Both caches miss by C4. |
+| 10–12 | RAM supplies 5. The dependent ADDI uses it in C11 to compute 12. A second load hits L1 in C12. |
+| 13–21 | Address 192 returns 9. It shares L1 index 0 with 128, but their L2 indices are 48 and 32. |
+| 22–24 | Address 128 misses L1 and hits L2 in C24. There is no RAM read. |
+| 26 | A byte store writes 42 to address 129 with mask 0010. Both copies of the word are invalidated. |
+| 35–37 | RAM returns 0x00002A05. The final load retires in C37. The low byte still holds 5. |
+
+The test retires eight instructions in 37 cycles. Its deliberately conflicting addresses stress the cache. [waveform.py](waveform.py) checks all register results and the hit counts.
+
+## Clock gating
+
+Yosys inserts 177 latch-based Nangate CLKGATE_X8 cells for groups of at least eight shared-enable flops, covering 6,827 of 7,420 flops. The RTL uses synchronous enables. The simulation model in [icg_model.sv](icg_model.sv) captures enable only while CK is low. In [clock.vcd](clock.vcd), CK rises at 5, 15, 25 and 35 ns. Only 15 and 35 ns reach GCK. Enabling at 7 ns creates no extra edge and disabling at 17 ns preserves the active pulse. This is a unit test. The separate post-insertion functional test compares the full CPU with RTL before standard-cell mapping, without gate delays.
 
 ### How the core works
 
-- Fetch reads two 32-bit words. Direct jumps use their encoded targets. Conditional branches use 32 two-bit counters and indirect jumps use eight tagged targets.
-- Rename maps each destination to an eight-entry circular reorder buffer (ROB) slot. The second instruction sees the first instruction's new mapping. Register x0 always reads zero.
+- Fetch reads two 32-bit words. Direct jumps use their encoded targets. Conditional branches use 128 two-bit counters. A 32-entry table indexes indirect targets by XORing two five-bit PC slices. Tags and targets hold word addresses in the 64 KiB memory. A four-entry return stack tracks x1 calls and canonical returns at fetch. A redirect clears the stack. Predictions are checked against full addresses at retirement.
+- Rename maps each destination to an eight-entry circular reorder buffer (ROB) slot. The second instruction sees the first instruction's new mapping. Retiring slots can be allocated again on the same edge after old source tags are released. Register x0 always reads zero.
 - Each of two integer banks selects its oldest ready instruction. A third scheduler handles the oldest memory operation. Up to three operations can issue when the queues have a backlog.
-- **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement. A pending load needs an extra cycle. Retirement releases matching source tags to use the committed register file.
-- Retirement updates architectural state in order. A wrong next PC discards younger work at retirement. Stores drain only at the head. Console reads also wait for the head to avoid consuming input on a wrong path.
+- **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement. The returning load tag also wakes consumers and selects the registered LSU result during ROB writeback. Retirement releases matching source tags to use the committed register file.
+- Retirement updates architectural state in order. A wrong next PC discards younger work at retirement. One store can drain from either retirement slot. The next store can replace it on the same edge. An occupancy bit lets address calculation proceed in parallel with the commit decision. Console reads also wait for the head to avoid consuming input on a wrong path.
 
-The model assumes 64 KiB of little-endian RAM with fixed latency and separate instruction and data ports. Word addresses 0x10000 and 0x10004 provide console output and input. Faults, ECALL and EBREAK halt at the head. There is no privileged mode, cache hierarchy, multiply extension or OS.
+The model assumes 64 KiB of little-endian RAM with fixed latency and separate instruction and data ports. Word addresses 0x10000 and 0x10004 provide console output and input. Faults, ECALL and EBREAK halt at the head. There is no privileged mode, multiply extension or OS.
 
 ## Reproduce on Linux
 
-Install Make, a C++ compiler and Python 3.12. In a virtual environment run
+Install Make, GNU binutils, a C++ compiler and Python 3.12. In a virtual environment run
 
 ```sh
 python3 -m pip install ziglang==0.13.0 verilator==5.54.0
 make test
+make example
+make waveform clock-wave
 make play
 make dhrystone
+make variants
 make ppa45
+make gated-test
 ```
 
-The last two targets need network access for hash-checked inputs. The 45 nm flow also needs curl, sha256sum, Yosys 0.52 with ABC and OpenSTA 2.0.17 as sta. Run make clean to remove generated outputs.
+The Dhrystone, variants and PPA targets need network access for hash-checked inputs. The 45 nm flow also needs curl, sha256sum, Yosys 0.52 with ABC and OpenSTA 2.0.17 as sta. Run make clean to remove generated outputs.
 
 The tests cover six game replays, dependencies within a dispatch pair, ROB wraparound, wrong-path stores and input, precise faults and 24,000 generated instructions across 12 seeds. [The reference interpreter](verify.py) checks retired PCs, register results and memory effects. It matched 256,199 game retirements and 791,972 Dhrystone retirements including setup and validation.
 
-## Simulation and 45 nm estimates
+## Measured IPC
 
-| Workload | Retired | Cycles | IPC | Five-stage IPC | mW at 300 MHz | mW/GHz |
-|---|---:|---:|---:|---:|---:|---:|
-| Minefield winning replay | 256,199 | 165,090 | 1.552 | 0.797 | 46.39 | 154.64 |
-| Dhrystone, 1,000 iterations | 790,571 | 667,427 | 1.185 | 0.712 | 46.18 | 153.95 |
+Each run uses the same program binaries. Dhrystone counts 790,571 retirements within 1,000 loop iterations. The Minefield win retires 256,199 instructions. All five configurations matched 791,972 Dhrystone retirements including setup and validation. [variants.sh](variants.sh) specifies every override.
 
-IPC counts retired instructions per simulated cycle. Dhrystone measures the loop between markers, excluding setup and validation. The [benchmark script](dhrystone.py) builds separate translation units at -O2 with built-ins disabled. The comparison uses the original Drift32 results for identical binaries. Fewer cycles alone do not establish a wall-clock speedup.
+| Memory configuration | Minefield IPC | Dhrystone IPC |
+|---|---:|---:|
+| Delayed RAM only | 1.354 | 0.518 |
+| 64 B L1 | 1.561 | 0.910 |
+| 64 B L1 and 256 B L2 | 1.573 | 1.004 |
+| Small, 4 ROB entries and 3 refill cycles | 1.319 | 0.853 |
+| Large, 16 ROB entries, 128 B L1 and 512 B L2 | 1.617 | 1.019 |
 
-Yosys and ABC mapped the core to **58,085 µm²** of standard cells (about 72,789 NAND2 equivalents). Nangate45 typical at 1.1 V and 25 °C met setup at **312 MHz** and missed at 313 MHz. At 300 MHz setup slack was 134 ps and hold slack was 111 ps. Constraints include 200 ps I/O delays, 50 ps transitions, 100 ps setup uncertainty and 5 fF output loads.
+Adding L2 to L1 raised IPC by 10.3% on Dhrystone and 0.7% on Minefield. The default hierarchy recorded 19,991 Dhrystone L2 hits and 21,013 last-level misses, including speculative accesses. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption cost cycles compared with that baseline.
 
-OpenSTA propagates simulated activity from the 96 instruction and data input bits. Total power includes leakage. Divide mW by 0.300 GHz for the normalized figures. These pre-layout estimates exclude RAM, routed parasitics and the physical clock tree. They use input statistics rather than internal gate waveforms. See [report excerpts](results.txt).
+## 45 nm pre-layout estimates
+
+| Default cache system | Highest passing MHz | Cell area, mm² | Dhrystone mW/GHz | Minefield mW/GHz |
+|---|---:|---:|---:|---:|
+| Ungated | 287 | 0.10353 | 228.39 | 234.14 |
+| Gated | 302 | 0.09614 | 292.81 | 340.99 |
+
+Yosys and ABC mapped the CPU and both flip-flop caches. OpenSTA used Nangate45 typical at 1.1 V and 25 °C, 200 ps I/O delays, 50 ps transitions, 100 ps setup uncertainty and 5 fF loads. The gated design passed at 302 MHz with 0.455 ps setup margin and missed at 303 MHz. The previous core met 274 MHz. The 32 reported unconstrained data endpoints are constant-zero x0 inputs, checked by [check_sta.py](check_sta.py).
+
+At 270 MHz the gated estimate was 79.06 mW for Dhrystone and 92.07 mW for Minefield. Divide by 0.270 GHz for the normalized figures. The gated estimates exceed the ungated estimates. OpenSTA propagated simulated input activity on 96 bits without internal gated-clock waveforms. This comparison does not establish a power saving. Routing, clock-tree synthesis, SRAM macros and backing RAM are excluded. Treat the clock limit as a model result with little margin. To compare ungated mapping, omit the clockgate line in synth45.ys and sweep 270, 287 and 288 MHz in run45.sh in a separate copy.
 
 ## Design inspiration
 

@@ -1,39 +1,88 @@
-   Chip area for module '\core': 58085.090000
-game
-256199 instructions, 165090 cycles, IPC 1.55187, dual 103668, redirects 4474, ROB full 2824
-300 MHz, slack in ns, power in W
-                                    0.13448   slack (MET)
-worst slack 0.134481
-_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
-Group                    Internal    Switching      Leakage        Total
-Total                3.426292e-02 1.088240e-02 1.245453e-03 4.639078e-02 100.0%
-312 MHz, slack in ns, power in W
-                                    0.00628   slack (MET)
-worst slack 0.006276
-_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
-Group                    Internal    Switching      Leakage        Total
-Total                3.563296e-02 1.131745e-02 1.245453e-03 4.819587e-02 100.0%
-313 MHz, slack in ns, power in W
-worst slack -0.003964
-_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
-Group                    Internal    Switching      Leakage        Total
-Total                3.574717e-02 1.135382e-02 1.245453e-03 4.834644e-02 100.0%
-dhry
-790571 instructions, 667427 cycles, IPC 1.18451, dual 294218, redirects 28033, ROB full 54006
-300 MHz, slack in ns, power in W
-                                    0.13448   slack (MET)
-worst slack 0.134481
-_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
-Group                    Internal    Switching      Leakage        Total
-Total                3.411054e-02 1.082853e-02 1.245453e-03 4.618452e-02 100.0%
-312 MHz, slack in ns, power in W
-                                    0.00628   slack (MET)
-worst slack 0.006276
-_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
-Group                    Internal    Switching      Leakage        Total
-Total                3.547421e-02 1.126171e-02 1.245453e-03 4.798137e-02 100.0%
-313 MHz, slack in ns, power in W
-worst slack -0.003964
-_82704_/D (DFF_X1)                      0.017735    0.129017    0.111282 (MET)
-Group                    Internal    Switching      Leakage        Total
-Total                3.558826e-02 1.129782e-02 1.245453e-03 4.813154e-02 100.0%
+Drift32-OOO | SystemVerilog simulation | Verilator 5.054
+Default (8 ROB entries, 128 branch counters, L1 16 and L2 64 words, 6 refill cycles)
+Minefield then Dhrystone in each pair
+256199 instructions, 162897 cycles, IPC 1.57277, dual 106569, redirects 3745, ROB full 79138, L1 4253, L2 248, misses 32
+790571 instructions, 787558 cycles, IPC 1.00383, dual 342209, redirects 11047, ROB full 644135, L1 113005, L2 19991, misses 21013
+Other configurations from variants.sh
+one
+256199 instructions, 164103 cycles, IPC 1.56121, dual 106569, redirects 3743, ROB full 80359, L1 4253, L2 0, misses 296
+790571 instructions, 868477 cycles, IPC 0.910296, dual 342214, redirects 12039, ROB full 725074, L1 113007, L2 0, misses 41005
+none
+256199 instructions, 189157 cycles, IPC 1.35443, dual 106526, redirects 3743, ROB full 107320, L1 0, L2 0, misses 4550
+790571 instructions, 1525515 cycles, IPC 0.518232, dual 341215, redirects 12039, ROB full 1407110, L1 0, L2 0, misses 154013
+small
+256199 instructions, 194234 cycles, IPC 1.31902, dual 77686, redirects 3888, ROB full 181635, L1 3810, L2 672, misses 47
+790571 instructions, 926526 cycles, IPC 0.853264, dual 325157, redirects 15040, ROB full 779462, L1 74006, L2 40999, misses 35005
+large
+256199 instructions, 158489 cycles, IPC 1.61651, dual 110734, redirects 3743, ROB full 8386, L1 4618, L2 15, misses 32
+790571 instructions, 775544 cycles, IPC 1.01938, dual 343213, redirects 12039, ROB full 605040, L1 118009, L2 15991, misses 20014
+
+Differential checks
+PASS: win, flood reveal, marker protection and all four hazards
+PASS: refill forwarding with two versions of x1
+PASS: younger PC 8 issued at cycle 3 before PC 4 at 4
+PASS: renaming, wrap, precise faults, redirects, FENCE and MMIO isolation
+PASS: 12 seeded differential streams, 24,000 generated instructions
+Minefield winning replay matched 256199 retirements
+Full Dhrystone including setup and validation
+Matched retirements: 791972
+small
+Matched retirements: 791972
+large
+Matched retirements: 791972
+one
+Matched retirements: 791972
+none
+Matched retirements: 791972
+Matched post-ICG trace: ('', PosixPath('build45/conflict.bin')) 8 instructions, 37 cycles, IPC 0.216216, dual 2, redirects 0, ROB full 33, L1 1, L2 1, misses 3
+Matched post-ICG trace: ('c',) 2569 instructions, 1745 cycles, IPC 1.47221, dual 1159, redirects 77, ROB full 417, L1 52, L2 5, misses 8
+
+Nangate45 | Yosys 0.52 | OpenSTA 2.0.17
+Timing in ns, power in W (internal, switching, leakage, total)
+finalg
+Converted 6827 FFs.
+   Number of cells:              59353
+     CLKGATE_X8                    177
+     DFF_X1                       7420
+   Chip area for module '\core': 96139.050000
+dhry270
+Warning: There are 32 unconstrained endpoints.
+worst slack 0.392900
+_111182_/D (DFF_X1)                     0.019022    0.102043    0.083021 (MET)
+Total                5.915245e-02 1.792012e-02 1.984986e-03 7.905755e-02 100.0%
+game270
+Warning: There are 32 unconstrained endpoints.
+worst slack 0.392900
+_111182_/D (DFF_X1)                     0.019022    0.102043    0.083021 (MET)
+Total                6.813412e-02 2.194937e-02 1.984986e-03 9.206848e-02 100.0%
+dhry302
+Warning: There are 32 unconstrained endpoints.
+worst slack 0.000455
+_111182_/D (DFF_X1)                     0.019022    0.102043    0.083021 (MET)
+Total                6.616389e-02 2.004450e-02 1.984986e-03 8.819337e-02 100.0%
+dhry303
+Warning: There are 32 unconstrained endpoints.
+worst slack -0.010474
+_111182_/D (DFF_X1)                     0.019022    0.102043    0.083021 (MET)
+Total                6.638102e-02 2.011130e-02 1.984986e-03 8.847730e-02 100.0%
+ungated
+   Number of cells:              71282
+     DFF_X1                       7420
+   Chip area for module '\core': 103532.786000
+dhry270
+worst slack 0.225026
+_142125_/D (DFF_X1)                     0.020329    0.114317    0.093989 (MET)
+Total                4.694547e-02 1.255506e-02 2.164814e-03 6.166534e-02 100.0%
+game270
+worst slack 0.225026
+_142125_/D (DFF_X1)                     0.020329    0.114317    0.093989 (MET)
+Total                4.801003e-02 1.304245e-02 2.164814e-03 6.321729e-02 100.0%
+dhry287
+worst slack 0.005643
+_142125_/D (DFF_X1)                     0.020329    0.114317    0.093989 (MET)
+Total                4.990244e-02 1.334491e-02 2.164814e-03 6.541216e-02 100.0%
+dhry288
+worst slack -0.006455
+_142125_/D (DFF_X1)                     0.020329    0.114317    0.093989 (MET)
+Total                5.007317e-02 1.339088e-02 2.164814e-03 6.562886e-02 100.0%
+mem_read (output)                       3.403704    1.402086    2.001618 (MET)

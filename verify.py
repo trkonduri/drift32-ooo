@@ -26,7 +26,7 @@ def compare(image, keys='', *, expect_fault=False, log=None):
     pending_store = None
     count = 0
     with tempfile.TemporaryFile('w+t') as trace:
-        result = subprocess.run(['./obj_dir/Vcore', keys, image], env=dict(os.environ, TRACE='1'),
+        result = subprocess.run([os.environ.get("SIM","./obj_dir/Vcore"), keys, image], env=dict(os.environ, TRACE='1'),
                                 stdout=subprocess.PIPE, stderr=trace, timeout=90)
         trace.seek(0)
         for line in trace:

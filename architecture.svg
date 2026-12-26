@@ -1,15 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1110" viewBox="0 0 1460 1110" font-family="DejaVu Sans,sans-serif">
-<title>Drift32-OOO architecture and retirement trace</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="830" viewBox="0 0 1460 830" font-family="DejaVu Sans,sans-serif">
+<title>Drift32-OOO architecture and cache hierarchy</title>
 <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#42778b"/></marker></defs>
-<rect width="1460" height="1110" fill="#f4f8fb"/>
+<rect width="1460" height="830" fill="#f4f8fb"/>
 <text x="42" y="58" font-weight="700" font-size="39" text-anchor="start" fill="#10283e">Drift32-OOO</text>
 <text x="1418" y="54" font-weight="700" font-size="20" text-anchor="end" fill="#076c65">RV32I    /    32-BIT    /    TWO-WIDE</text>
 <text x="42" y="104" font-weight="600" font-size="25" text-anchor="start" fill="#10283e">Dispatch in order, issue when ready, commit in order</text>
 <rect x="40" y="242" width="240" height="145" rx="10" fill="white" stroke="#2451a1" stroke-width="2"/>
 <text x="56" y="276" font-weight="700" font-size="22" text-anchor="start" fill="#2451a1">Fetch</text>
 <text x="56" y="309" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">PC and PC + 4</text>
-<text x="56" y="338" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">32 branch counters</text>
-<text x="56" y="367" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">8 indirect targets</text>
+<text x="56" y="338" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">128 branch counters</text>
+<text x="56" y="367" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">32 targets + 4 returns</text>
 <rect x="330" y="228" width="304" height="174" rx="10" fill="white" stroke="#076c65" stroke-width="2"/>
 <text x="346" y="262" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Rename + ROB</text>
 <text x="346" y="295" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">8 shared reservation slots</text>
@@ -24,12 +24,12 @@
 <text x="721" y="338" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Oldest ready odd tag</text>
 <rect x="705" y="398" width="275" height="87" rx="10" fill="white" stroke="#076c65" stroke-width="2"/>
 <text x="721" y="432" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Load / store</text>
-<text x="721" y="465" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Oldest memory request</text>
+<text x="721" y="465" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Memory tag FIFO</text>
 <rect x="1055" y="227" width="357" height="174" rx="10" fill="white" stroke="#2451a1" stroke-width="2"/>
 <text x="1071" y="261" font-weight="700" font-size="22" text-anchor="start" fill="#2451a1">Commit</text>
 <text x="1071" y="294" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Up to 2 completed instructions</text>
 <text x="1071" y="323" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">32 architectural registers</text>
-<text x="1071" y="352" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Stores drain at the head</text>
+<text x="1071" y="352" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Store in either commit slot</text>
 <text x="1071" y="381" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Recover on wrong next PC</text>
 <path d="M280 315H330" fill="none" stroke="#42778b" stroke-width="2.5" marker-end="url(#arr)"/>
 <path d="M634 315H671V187H705" fill="none" stroke="#42778b" stroke-width="2.5" marker-end="url(#arr)"/>
@@ -42,93 +42,13 @@
 <text x="816" y="502" font-weight="600" font-size="17" text-anchor="middle" fill="#076c65">Results in ROB  →  dependent operands ready</text>
 <path d="M1330 401V551H151V389" fill="none" stroke="#42778b" stroke-width="2.5" marker-end="url(#arr)"/>
 <text x="629" y="545" font-weight="600" font-size="17" text-anchor="middle" fill="#2451a1">Redirect, discard younger work and restore committed mappings</text>
-<text x="42" y="619" font-weight="700" font-size="26" text-anchor="start" fill="#10283e">RTL trace    /    Younger PC 8 issues before PC 4</text>
-<text x="42" y="653" font-weight="400" font-size="19" text-anchor="start" fill="#10283e">Each column is one cycle. Two instructions retire together in C5, with PC 4 first.</text>
-<rect x="451" y="681" width="108" height="341" rx="10" fill="#e3ebf2" stroke="none" stroke-width="2"/>
-<text x="505" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C1</text>
-<rect x="570" y="681" width="108" height="341" rx="10" fill="#ecf1f6" stroke="none" stroke-width="2"/>
-<text x="624" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C2</text>
-<rect x="689" y="681" width="108" height="341" rx="10" fill="#e3ebf2" stroke="none" stroke-width="2"/>
-<text x="743" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C3</text>
-<rect x="808" y="681" width="108" height="341" rx="10" fill="#ecf1f6" stroke="none" stroke-width="2"/>
-<text x="862" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C4</text>
-<rect x="927" y="681" width="108" height="341" rx="10" fill="#e3ebf2" stroke="none" stroke-width="2"/>
-<text x="981" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C5</text>
-<rect x="1046" y="681" width="108" height="341" rx="10" fill="#ecf1f6" stroke="none" stroke-width="2"/>
-<text x="1100" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C6</text>
-<rect x="1165" y="681" width="108" height="341" rx="10" fill="#e3ebf2" stroke="none" stroke-width="2"/>
-<text x="1219" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C7</text>
-<rect x="1284" y="681" width="108" height="341" rx="10" fill="#ecf1f6" stroke="none" stroke-width="2"/>
-<text x="1338" y="712" font-weight="700" font-size="18" text-anchor="middle" fill="#10283e">C8</text>
-<text x="46" y="754" font-weight="700" font-size="18" text-anchor="start" fill="#2451a1">PC 0</text>
-<text x="157" y="754" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">lw x1, 128(x0)</text>
-<rect x="455" y="729" width="100" height="35" rx="10" fill="#53697e" stroke="none" stroke-width="2"/>
-<text x="505" y="754" font-weight="600" font-size="16" text-anchor="middle" fill="white">Rename</text>
-<rect x="574" y="729" width="100" height="35" rx="10" fill="#076c65" stroke="none" stroke-width="2"/>
-<text x="624" y="754" font-weight="600" font-size="16" text-anchor="middle" fill="white">Issue</text>
-<rect x="693" y="729" width="100" height="35" rx="10" fill="#54677c" stroke="none" stroke-width="2"/>
-<text x="743" y="754" font-weight="600" font-size="16" text-anchor="middle" fill="white">In ROB</text>
-<rect x="812" y="729" width="100" height="35" rx="10" fill="#2451a1" stroke="none" stroke-width="2"/>
-<text x="862" y="754" font-weight="600" font-size="16" text-anchor="middle" fill="white">Retire</text>
-<text x="46" y="803" font-weight="700" font-size="18" text-anchor="start" fill="#2451a1">PC 4</text>
-<text x="157" y="803" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">addi x2, x1, 7</text>
-<rect x="455" y="778" width="100" height="35" rx="10" fill="#53697e" stroke="none" stroke-width="2"/>
-<text x="505" y="803" font-weight="600" font-size="16" text-anchor="middle" fill="white">Rename</text>
-<rect x="574" y="778" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="624" y="803" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="693" y="778" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="743" y="803" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="812" y="778" width="100" height="35" rx="10" fill="#076c65" stroke="none" stroke-width="2"/>
-<text x="862" y="803" font-weight="600" font-size="16" text-anchor="middle" fill="white">Issue</text>
-<rect x="931" y="778" width="100" height="35" rx="10" fill="#2451a1" stroke="none" stroke-width="2"/>
-<text x="981" y="803" font-weight="600" font-size="16" text-anchor="middle" fill="white">Retire</text>
-<text x="46" y="852" font-weight="700" font-size="18" text-anchor="start" fill="#2451a1">PC 8</text>
-<text x="157" y="852" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">addi x1, x0, 35</text>
-<rect x="574" y="827" width="100" height="35" rx="10" fill="#53697e" stroke="none" stroke-width="2"/>
-<text x="624" y="852" font-weight="600" font-size="16" text-anchor="middle" fill="white">Rename</text>
-<rect x="693" y="827" width="100" height="35" rx="10" fill="#076c65" stroke="none" stroke-width="2"/>
-<text x="743" y="852" font-weight="600" font-size="16" text-anchor="middle" fill="white">Issue</text>
-<rect x="812" y="827" width="100" height="35" rx="10" fill="#54677c" stroke="none" stroke-width="2"/>
-<text x="862" y="852" font-weight="600" font-size="16" text-anchor="middle" fill="white">In ROB</text>
-<rect x="931" y="827" width="100" height="35" rx="10" fill="#2451a1" stroke="none" stroke-width="2"/>
-<text x="981" y="852" font-weight="600" font-size="16" text-anchor="middle" fill="white">Retire</text>
-<text x="46" y="901" font-weight="700" font-size="18" text-anchor="start" fill="#2451a1">PC 12</text>
-<text x="157" y="901" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">addi x3, x1, 0</text>
-<rect x="574" y="876" width="100" height="35" rx="10" fill="#53697e" stroke="none" stroke-width="2"/>
-<text x="624" y="901" font-weight="600" font-size="16" text-anchor="middle" fill="white">Rename</text>
-<rect x="693" y="876" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="743" y="901" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="812" y="876" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="862" y="901" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="931" y="876" width="100" height="35" rx="10" fill="#076c65" stroke="none" stroke-width="2"/>
-<text x="981" y="901" font-weight="600" font-size="16" text-anchor="middle" fill="white">Issue</text>
-<rect x="1050" y="876" width="100" height="35" rx="10" fill="#2451a1" stroke="none" stroke-width="2"/>
-<text x="1100" y="901" font-weight="600" font-size="16" text-anchor="middle" fill="white">Retire</text>
-<text x="46" y="950" font-weight="700" font-size="18" text-anchor="start" fill="#2451a1">PC 16</text>
-<text x="157" y="950" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">add x4, x2, x3</text>
-<rect x="693" y="925" width="100" height="35" rx="10" fill="#53697e" stroke="none" stroke-width="2"/>
-<text x="743" y="950" font-weight="600" font-size="16" text-anchor="middle" fill="white">Rename</text>
-<rect x="812" y="925" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="862" y="950" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="931" y="925" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="981" y="950" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="1050" y="925" width="100" height="35" rx="10" fill="#076c65" stroke="none" stroke-width="2"/>
-<text x="1100" y="950" font-weight="600" font-size="16" text-anchor="middle" fill="white">Issue</text>
-<rect x="1169" y="925" width="100" height="35" rx="10" fill="#2451a1" stroke="none" stroke-width="2"/>
-<text x="1219" y="950" font-weight="600" font-size="16" text-anchor="middle" fill="white">Retire</text>
-<text x="46" y="999" font-weight="700" font-size="18" text-anchor="start" fill="#2451a1">PC 20</text>
-<text x="157" y="999" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">sw x4, 132(x0)</text>
-<rect x="693" y="974" width="100" height="35" rx="10" fill="#53697e" stroke="none" stroke-width="2"/>
-<text x="743" y="999" font-weight="600" font-size="16" text-anchor="middle" fill="white">Rename</text>
-<rect x="812" y="974" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="862" y="999" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="931" y="974" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="981" y="999" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="1050" y="974" width="100" height="35" rx="10" fill="#a6420a" stroke="none" stroke-width="2"/>
-<text x="1100" y="999" font-weight="600" font-size="16" text-anchor="middle" fill="white">Wait</text>
-<rect x="1169" y="974" width="100" height="35" rx="10" fill="#076c65" stroke="none" stroke-width="2"/>
-<text x="1219" y="999" font-weight="600" font-size="16" text-anchor="middle" fill="white">Issue</text>
-<rect x="1288" y="974" width="100" height="35" rx="10" fill="#2451a1" stroke="none" stroke-width="2"/>
-<text x="1338" y="999" font-weight="600" font-size="16" text-anchor="middle" fill="white">Retire</text>
-<text x="46" y="1071" font-weight="600" font-size="20" text-anchor="start" fill="#10283e">PC 4 keeps the old x1 = 0 from the load. PC 12 sees the new x1 = 35. The store commits 7 + 35 = 42.</text>
+<rect x="45" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="65" y="674" font-size="22" fill="white">Request register</text><text x="65" y="708" font-size="18" fill="#b1eee3">Address + load tag</text>
+<path d="M345 685h48" stroke="#42778b" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="398" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="418" y="674" font-size="22" fill="white">L1 data</text><text x="418" y="708" font-size="18" fill="#b1eee3">16 words • 64 bytes</text>
+<path d="M698 685h48" stroke="#42778b" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="751" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="771" y="674" font-size="22" fill="white">L2 data</text><text x="771" y="708" font-size="18" fill="#b1eee3">64 words • 256 bytes</text>
+<path d="M1051 685h48" stroke="#42778b" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="1104" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="1124" y="674" font-size="22" fill="white">Backing RAM</text><text x="1124" y="708" font-size="18" fill="#b1eee3">6-cycle refill</text>
+<path d="M945 485V589H195V628" fill="none" stroke="#42778b" stroke-width="2" marker-end="url(#arr)"/>
+<text x="45" y="785" font-size="20" fill="#10283e">Loads probe each level in order. Full stores allocate in both caches. Byte and halfword stores invalidate matching lines.</text>
 </svg>
