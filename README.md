@@ -8,7 +8,7 @@ A 32-bit RISC-V processor in SystemVerilog with RV32I and optional RV32G builds 
 
 ## RV32G build
 
-Run **`make test-g`** for the RV32G simulator, compiled demo and directed and randomized tests. Run `make dhrystone-g` for the separately compiled integer benchmark. [RV32G design and results](RV32G.md) covers the serialized execution path, atomics, floating-point behavior, verification scope and limitations. The default `make` target still builds RV32I. The schematic, waveforms and 45 nm estimates below describe the base build.
+Run **`make test`** for the default RV32G simulator. Run `make test-g` for the extension regression suite and `make dhrystone` for the RV32G benchmark. Use `make rv32i` and `make dhrystone-i` for the smaller RV32I comparison build. [RV32G design and results](RV32G.md) covers the serialized execution path, atomics, floating-point behavior, verification scope and limitations. The schematic, waveforms and 45 nm estimates below describe the base RV32I build.
 
 ## Configuration
 
@@ -32,7 +32,7 @@ make -B obj_dir/Vcore
 
 ## Memory path
 
-The previous critical path ran from the ROB head through memory selection to mem_read. A FIFO now tracks memory tags at dispatch. Its first tag identifies the oldest unissued operation. The cache registers the address before lookup. At 270 MHz mem_read has 2.002 ns of slack, up from 0.065 ns. The new worst path runs from a source tag to a ROB fault bit.
+The previous critical path ran from the ROB head through memory selection to mem_read. A FIFO now tracks memory tags at dispatch. Its first tag identifies the oldest unissued operation. The cache registers the address before lookup. At 270 MHz mem_read has 2.002 ns of slack, up from 0.065 ns. The new worst path runs from a source tag to a ROB fault bit. The current default simulator includes the RV32G unit, while the published 45 nm estimates remain for the RV32I build.
 
 [cache.sv](cache.sv) implements a blocking, single-outstanding data hierarchy. An L1 hit responds one cycle after issue, an L2 hit after two and a cold miss after eight by default. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
 

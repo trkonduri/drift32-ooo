@@ -82,7 +82,7 @@ for bad in [load(3,1,4),store(2,1,0),0xffffffff,0x00000073]:
     events = execute([0x100b7,load(2,0,128),0x00010663,bad,store(2,1,0),addi(5,0,8)])
     assert all(not l.startswith('S ') and ' 65540 ' not in l for l in events)
 # A fault after a valid write must suppress all younger externally visible work.
-for bad in [0xffffffff,0x73,load(1,0,2),store(3,0,1),0x0020006f,0x02000033,
+for bad in [0xffffffff,0x73,load(1,0,2),store(3,0,1),0x0020006f,0x04000033,
             0x00003003,0x00003023,0x00001067]:
     events = execute([addi(1,0,17),store(1,0,128),bad,store(1,0,132)],True)
     assert len([l for l in events if l.startswith('S ')])==1

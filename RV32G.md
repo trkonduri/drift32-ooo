@@ -4,7 +4,7 @@ The opt-in G configuration adds M, A, F, D, Zicsr and Zifencei to RV32I. Integer
 
 ## Build and run
 
-Use the [Linux prerequisites](README.md#reproduce-on-linux) including Python 3.12, ziglang 0.13.0, Verilator 5.054 and libm. The default simulator remains in obj_dir. The G build has a separate output directory.
+Use the [Linux prerequisites](README.md#reproduce-on-linux) including Python 3.12, ziglang 0.13.0, Verilator 5.054 and libm. The default G simulator is in obj_dir. The separate build45/rv32g target remains available for the extension-specific demo.
 
 ```sh
 make rv32g
@@ -14,7 +14,7 @@ make dhrystone-g
 make check-g
 ```
 
-The first command builds `build45/rv32g/Vcore` with the RV32G preprocessor define. The demo assembles [example_g.S](example_g.S) and runs the linked binary. The structural check uses Yosys hierarchy, process lowering and check passes. To run another flat, little-endian image linked at address zero, use `build45/rv32g/Vcore '' program.bin`. Use 32-bit instructions only. There is no C extension or OS. EBREAK ends a successful simulation.
+The default `make` target builds `obj_dir/Vcore` with the RV32G preprocessor define. The demo target builds `build45/rv32g/Vcore` and assembles [example_g.S](example_g.S). The structural check uses Yosys hierarchy, process lowering and check passes. To run another flat, little-endian image linked at address zero, use `./obj_dir/Vcore '' program.bin`. Use 32-bit instructions only. There is no C extension or OS. EBREAK ends a successful simulation.
 
 ## Execution and ordering
 
