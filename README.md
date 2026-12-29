@@ -2,7 +2,7 @@
 
 A 32-bit RISC-V processor in SystemVerilog with RV32I and optional RV32G builds that can dispatch and retire two instructions per cycle. It runs the same bare-metal Minefield and Dhrystone programs as [Drift32](https://github.com/trkonduri/drift32).
 
-[C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [Reports](results.txt)
+[C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [PPA trend chart](ppa-trends.svg) · [Reports](results.txt)
 
 ![Parametric RV32I core with registered memory path](architecture.svg)
 
@@ -77,6 +77,7 @@ python3 -m pip install ziglang==0.13.0 verilator==5.54.0
 make test
 make example
 make waveform clock-wave
+python3 ppa_plot.py
 make play
 make dhrystone
 make variants
@@ -122,6 +123,10 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 Minefield retires 256,199 instructions in every run. The selected default retires Dhrystone's 754,423-instruction full run in 490,082 cycles (ROI: 753,024 instructions in 489,171 cycles), for 1.539 IPC. The independent checker matches every retirement. Relative to the previous larger-cache point, the selected configuration cuts ROI cycles by 17.8% and raises Dhrystone IPC by 21.4%.
 
 The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the larger caches and ROB. “Not characterized” is therefore an explicit gap, not an assumed timing result. The selected candidate is within the requested architectural search budget, but it needs a fresh synthesis before making a PPA claim. The rejected rows remain documented: a 32-entry ROB added state without Dhrystone benefit, wider BHTs produced no measurable IPC gain, and a 4 KiB L2 bought only a 0.6% IPC increase. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
+
+![PPA and IPC trends](ppa-trends.svg)
+
+The chart separates measured pre-layout points from pending characterization. The area/frequency panel shows the prior measured points and the 50% area envelope (0.1433 mm²); it does not assign an area or Fmax to the selected larger ROB/cache point.
 
 The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. The selected point combines that bypass with a 16-entry ROB, a 512-byte L1, a 1 KiB L2 and a parallel L2 tag probe. Wider BHT tables, 32-entry ROBs and larger L2 configurations were measured and rejected where they did not improve Dhrystone proportionally; fresh PPA characterization is deliberately deferred.
 
