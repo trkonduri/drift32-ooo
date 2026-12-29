@@ -2,7 +2,7 @@
 // from the tag arrays and external read enable. One word per line.
 // Full stores write through and allocate. Partial stores invalidate both copies.
 module data_cache #(
-  parameter integer LEVELS=2, L1_BITS=4, L2_BITS=6, MEM_CYCLES=6
+  parameter integer LEVELS=2, L1_BITS=4, L2_BITS=6, MEM_CYCLES=1
 )(
   input wire clk, reset, flush, request,
   input wire [31:0] ea, data, store_addr,

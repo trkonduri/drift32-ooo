@@ -12,7 +12,7 @@ Run **`make test`** for the default RV32G simulator. Run `make test-g` for the e
 
 ## Configuration
 
-The default is a dual-dispatch RV32I CPU. Parameter widths are in bits. Increase a width by one to double that structure. Integer registers remain 32-bit. The G build adds a 64-bit floating-point register file.
+The default is a dual-dispatch RV32G CPU. Parameter widths are in bits. Increase a width by one to double that structure. Integer registers remain 32-bit. The G build adds the serialized multiply, atomic, CSR and floating-point execution path.
 
 | Parameter | Default | Meaning |
 |---|---:|---|
@@ -21,7 +21,7 @@ The default is a dual-dispatch RV32I CPU. Parameter widths are in bits. Increase
 | LEVELS | 2 | 0 for delayed RAM, 1 for L1 only, 2 for L1 and L2 |
 | L1_BITS | 4 | 16 direct-mapped words, 64 bytes |
 | L2_BITS | 6 | 64 direct-mapped words, 256 bytes |
-| MEM_CYCLES | 6 | Positive refill delay after a last-level miss |
+| MEM_CYCLES | 1 | Positive refill delay after a last-level miss |
 
 Use 1 ≤ L1_BITS < L2_BITS ≤ 13. The small default data caches keep flip-flop synthesis tractable. Fetch still uses separate ideal instruction ports. Rebuild explicitly after changing parameters. The benchmark and waveform targets assume the defaults, so rebuild those before running them.
 
@@ -34,7 +34,7 @@ make -B obj_dir/Vcore
 
 The previous critical path ran from the ROB head through memory selection to mem_read. A FIFO now tracks memory tags at dispatch. Its first tag identifies the oldest unissued operation. The cache registers the address before lookup. At 270 MHz mem_read has 2.002 ns of slack, up from 0.065 ns. The new worst path runs from a source tag to a ROB fault bit. The current default simulator includes the RV32G unit, while the published 45 nm estimates remain for the RV32I build.
 
-[cache.sv](cache.sv) implements a blocking, single-outstanding data hierarchy. An L1 hit responds one cycle after issue, an L2 hit after two and a cold miss after eight by default. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
+[cache.sv](cache.sv) implements a blocking, single-outstanding data hierarchy. An L1 hit responds one cycle after issue, an L2 hit after two and a cold miss after three with the default one-cycle refill. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
 
 ## Read the simulation
 
@@ -100,6 +100,19 @@ Each run uses the same program binaries. Dhrystone counts 790,571 retirements wi
 | Large, 16 ROB entries, 128 B L1 and 512 B L2 | 1.617 | 1.019 |
 
 Adding L2 to L1 raised IPC by 10.3% on Dhrystone and 0.7% on Minefield. The default hierarchy recorded 19,991 Dhrystone L2 hits and 21,013 last-level misses, including speculative accesses. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption cost cycles compared with that baseline.
+
+## PPA and IPC iteration
+
+The checked-in default uses a one-cycle last-level refill. This is a deliberate low-latency cache-model parameter, not an off-chip DRAM claim. The same RV32G binaries were run before and after the change, with all retirement checks enabled.
+
+| Configuration | Minefield IPC | Dhrystone IPC | Dhrystone cycles |
+|---|---:|---:|---:|
+| Baseline, six-cycle refill | 1.57279 | 0.96520 | 781,620 |
+| Tuned, one-cycle refill | **1.57433** | **1.14958** | **656,260** |
+
+Minefield retires 256,199 instructions in both runs. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The tuned setting reduces Dhrystone cycles by 16.0% and raises its IPC by 19.1%.
+
+For the 45 nm Nangate45 gate-flow proxy, identical RV32I synthesis runs mapped 58,793 cells and 0.09563 mm² with the six-cycle setting, versus 59,403 cells and 0.09526 mm² with the one-cycle setting. The area change is −0.38%; the throughput-density score IPC/area therefore improves by about 20%. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this small-cache synthesis proxy so the educational flow stays tractable.
 
 ## RV32I 45 nm pre-layout estimates
 

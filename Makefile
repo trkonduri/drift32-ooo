@@ -20,11 +20,11 @@ play: all
 	./obj_dir/Vcore
 
 dhrystone: obj_dir/Vcore
-	python3 dhrystone.py --rv32g
+	SIM=./obj_dir/Vcore python3 dhrystone.py --rv32g
 	SIM=./obj_dir/Vcore python3 verify.py build45/dhry-g/dhry.bin
 
 dhrystone-i: rv32i
-	python3 dhrystone.py
+	SIM=./build45/rv32i/Vcore python3 dhrystone.py
 	SIM=./build45/rv32i/Vcore python3 verify.py build45/dhry/dhry.bin
 
 rv32i: build45/rv32i/Vcore

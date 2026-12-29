@@ -1,5 +1,6 @@
 """Build and run the SiFive Dhrystone 2.1 port on Drift32-OOO."""
 import hashlib
+import os
 from pathlib import Path
 import subprocess as sp
 import sys
@@ -8,7 +9,9 @@ root = Path(__file__).resolve().parent
 g = '--rv32g' in sys.argv
 build = root/'build45'/('dhry-g' if g else 'dhry')
 cpu = 'generic_rv32+m+a+f+d+zicsr+zifencei' if g else 'generic_rv32'
-sim = root/('build45/rv32g/Vcore' if g else 'obj_dir/Vcore')
+sim = Path(os.environ.get('SIM', str(root/('build45/rv32g/Vcore' if g else 'obj_dir/Vcore'))))
+if not sim.is_absolute():
+    sim = (root/sim).resolve()
 build.mkdir(exist_ok=True, parents=True)
 base = 'https://raw.githubusercontent.com/sifive/benchmark-dhrystone/0ddff533cc9052c524990d5ace4560372053314b/'
 def run(*args):
