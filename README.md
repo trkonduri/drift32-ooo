@@ -38,7 +38,7 @@ The previous critical path ran from the ROB head through memory selection to mem
 
 ## Read the simulation
 
-![37 cycles from the conflict test](waveform.svg)
+![18 cycles from the conflict test](waveform.svg)
 
 Open [cache.vcd](cache.vcd) in GTKWave for all RTL signals. The chart samples the settled inputs before each rising edge after reset. The 1 ns simulation period is illustrative. Orange marks misses and stores, green marks hits. A miss pulse starts a refill. RAM read pulses appear only when external data is consumed in this test.
 
@@ -119,7 +119,7 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 | Wider BHT (8/9 bits) | No measurable gain | No measurable gain | — | Not characterized | Not characterized | Rejected: extra predictor state without IPC benefit |
 | L2 enlarged to 4 KiB | — | 1.505 | 500,193 | Not characterized | Not characterized | Rejected: 0.6% gain for disproportionate cache area |
 
-Minefield retires 256,199 instructions in every run. The selected default retires Dhrystone's 754,423-instruction full run in 490,082 cycles (ROI: 753,024 instructions in 489,171 cycles), for 1.539 IPC. The independent checker matches every retirement. Relative to the previous larger-cache point, the selected configuration cuts ROI cycles by 17.6% and raises Dhrystone IPC by 21.4%.
+Minefield retires 256,199 instructions in every run. The selected default retires Dhrystone's 754,423-instruction full run in 490,082 cycles (ROI: 753,024 instructions in 489,171 cycles), for 1.539 IPC. The independent checker matches every retirement. Relative to the previous larger-cache point, the selected configuration cuts ROI cycles by 17.8% and raises Dhrystone IPC by 21.4%.
 
 The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the larger caches and ROB. “Not characterized” is therefore an explicit gap, not an assumed timing result. The selected candidate is within the requested architectural search budget, but it needs a fresh synthesis before making a PPA claim. The rejected rows remain documented: a 32-entry ROB added state without Dhrystone benefit, wider BHTs produced no measurable IPC gain, and a 4 KiB L2 bought only a 0.6% IPC increase. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
 
@@ -138,4 +138,4 @@ At 270 MHz the gated estimate was 79.06 mW for Dhrystone and 92.07 mW for Minefi
 
 ## Design inspiration
 
-Gerard Williams's Qualcomm Oryon talk at [Hot Chips 2024](https://www.hc2024.hotchips.org/) motivated the distributed scheduling and rename/retire organization. See the [session recording](https://www.youtube.com/watch?v=uC0Jpfy5uj8) and [technical coverage](https://chipsandcheese.com/p/hot-chips-2024-qualcomms-oryon-core). The two-wide front end, eight ROB slots, parity banks and recovery logic are independent choices for this educational RISC-V implementation.
+Gerard Williams's Qualcomm Oryon talk at [Hot Chips 2024](https://www.hc2024.hotchips.org/) motivated the distributed scheduling and rename/retire organization. See the [session recording](https://www.youtube.com/watch?v=uC0Jpfy5uj8) and [technical coverage](https://chipsandcheese.com/p/hot-chips-2024-qualcomms-oryon-core). The two-wide front end, sixteen ROB slots, parity banks and recovery logic are independent choices for this educational RISC-V implementation.
