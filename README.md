@@ -105,15 +105,18 @@ Adding L2 to L1 raised IPC by 10.3% on Dhrystone and 0.7% on Minefield. The defa
 
 The checked-in default uses a one-cycle last-level refill. This is a deliberate low-latency cache-model parameter, not an off-chip DRAM claim. The same RV32G binaries were run before and after the change, with all retirement checks enabled.
 
-| Configuration | Minefield IPC | Dhrystone IPC | Dhrystone cycles |
-|---|---:|---:|---:|
-| Baseline, six-cycle refill | 1.57279 | 0.96520 | 781,620 |
-| Tuned, one-cycle refill | **1.57433** | **1.14958** | **656,260** |
-| Tuned plus independent-load bypass | 1.57444 | **1.21055** | **623,209** |
+| Candidate | Minefield IPC | Dhrystone IPC | Dhrystone cycles | Area, mm² | Highest passing Fmax | Decision |
+|---|---:|---:|---:|---:|---:|---|
+| Baseline, six-cycle refill | 1.57279 | 0.96520 | 781,620 | 0.09563 | 274 MHz* | Reference only |
+| Tuned, one-cycle refill | **1.57433** | **1.14958** | **656,260** | 0.09545 | 302 MHz | Cache-only baseline |
+| Tuned plus independent-load bypass | 1.57444 | **1.21055** | **623,209** | **0.09551** | **270 MHz** | **Checked in** |
+| Larger L1/L2 sweep (best raw IPC) | 1.57649 | 1.26759 | 595,164 | ~0.13512 | Not characterized | Rejected: +41.6% area; IPC/mm² was ~26% worse |
+| 16-entry ROB sweep | 1.61604 | 1.15309 | — | Not characterized | Not characterized | Rejected: Minefield-only gain; Dhrystone regressed and timing/area worsened |
+| Wider BHT (8/9 bits) | No measurable gain | No measurable gain | — | Not characterized | Not characterized | Rejected: extra predictor state without IPC benefit |
 
 Minefield retires 256,199 instructions in every run. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The final setting reduces Dhrystone cycles by 20.3% and raises its IPC by 25.4% versus the six-cycle baseline.
 
-The final RV32I Nangate45 proxy maps 58,958 cells and 0.09551 mm², versus 59,403 cells and 0.09545 mm² for the one-cycle cache-only baseline. Area changes by +0.07%. OpenSTA passes at 270 MHz for the final setting versus 302 MHz for the earlier cache-only mapping. Even at those highest passing frequencies, instruction throughput improves by 12.1% and the Dhrystone IPC/area score improves by 25.3%. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this small-cache synthesis proxy so the educational flow stays tractable.
+The final RV32I Nangate45 proxy maps 58,958 cells and 0.09551 mm², versus 59,403 cells and 0.09545 mm² for the one-cycle cache-only baseline. Area changes by +0.07%. OpenSTA passes at 270 MHz for the final setting versus 302 MHz for the earlier cache-only mapping. Even at those highest passing frequencies, instruction throughput improves by 12.1% and the Dhrystone IPC/area score improves by 25.3%. The rejected rows were screened on the measured raw IPC first, then on area and timing: larger caches and ROB capacity did more work but consumed the PPA budget, while wider BHTs did not move IPC. “Not characterized” means the option was rejected before a dedicated final OpenSTA sweep, not that it was assumed to meet timing. The asterisked six-cycle Fmax is carried from the earlier mapping; the final candidate and one-cycle baseline use the same current proxy flow. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this small-cache synthesis proxy so the educational flow stays tractable.
 
 The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. Wider BHT tables and larger cache configurations were also measured. They improved raw IPC less efficiently after area and timing were included, so the smaller hierarchy with conservative bypass is the checked-in point.
 
