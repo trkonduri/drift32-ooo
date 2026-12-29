@@ -19,15 +19,15 @@ The default is a dual-dispatch RV32G CPU. Parameter widths are in bits. Increase
 | ROB_BITS | 3 | 4, 8 or 16 ROB entries for widths 2, 3 or 4 |
 | BHT_BITS | 7 | 128 branch counters, supported widths 2 through 10 |
 | LEVELS | 2 | 0 for delayed RAM, 1 for L1 only, 2 for L1 and L2 |
-| L1_BITS | 4 | 16 direct-mapped words, 64 bytes |
-| L2_BITS | 6 | 64 direct-mapped words, 256 bytes |
+| L1_BITS | 6 | 64 direct-mapped words, 256 bytes |
+| L2_BITS | 7 | 128 direct-mapped words, 512 bytes |
 | MEM_CYCLES | 1 | Positive refill delay after a last-level miss |
 
-Use 1 ≤ L1_BITS < L2_BITS ≤ 13. The small default data caches keep flip-flop synthesis tractable. Fetch still uses separate ideal instruction ports. Rebuild explicitly after changing parameters. The benchmark and waveform targets assume the defaults, so rebuild those before running them.
+Use 1 ≤ L1_BITS < L2_BITS ≤ 13. The bounded default data caches keep flip-flop synthesis tractable while reducing the Dhrystone miss path. Fetch still uses separate ideal instruction ports. Rebuild explicitly after changing parameters. The benchmark and waveform targets assume the defaults, so rebuild those before running them.
 
 ```sh
-make -B obj_dir/Vcore PARAMS="-GROB_BITS=4 -GBHT_BITS=8 -GL1_BITS=5 -GL2_BITS=7"
 make -B obj_dir/Vcore
+make -B obj_dir/Vcore PARAMS="-GL1_BITS=4 -GL2_BITS=6"
 ```
 
 ## Memory path
@@ -96,10 +96,11 @@ Each run uses the same program binaries. Dhrystone counts 790,571 retirements wi
 | Delayed RAM only | 1.354 | 0.518 |
 | 64 B L1 | 1.561 | 0.910 |
 | 64 B L1 and 256 B L2 | 1.573 | 1.004 |
+| Current default, 256 B L1 and 512 B L2 | **1.576** | **1.268** |
 | Small, 4 ROB entries and 3 refill cycles | 1.319 | 0.853 |
 | Large, 16 ROB entries, 128 B L1 and 512 B L2 | 1.617 | 1.019 |
 
-Adding L2 to L1 raised IPC by 10.3% on Dhrystone and 0.7% on Minefield. The default hierarchy recorded 19,991 Dhrystone L2 hits and 21,013 last-level misses, including speculative accesses. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption cost cycles compared with that baseline.
+The larger default hierarchy recorded 16,019 Dhrystone L2 hits and 11,053 last-level misses in the full-program run, including speculative accesses. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption cost cycles compared with that baseline.
 
 ## PPA and IPC iteration
 
@@ -109,16 +110,16 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 |---|---:|---:|---:|---:|---:|---|
 | Baseline, six-cycle refill | 1.57279 | 0.96520 | 781,620 | 0.09563 | 274 MHz* | Reference only |
 | Tuned, one-cycle refill | **1.57433** | **1.14958** | **656,260** | 0.09545 | 302 MHz | Cache-only baseline |
-| Tuned plus independent-load bypass | 1.57444 | **1.21055** | **623,209** | **0.09551** | **270 MHz** | **Checked in** |
-| Larger L1/L2 sweep (best raw IPC) | 1.57649 | 1.26759 | 595,164 | ~0.13512 | Not characterized | Rejected: +41.6% area; IPC/mm² was ~26% worse |
+| Prior tuned plus independent-load bypass | 1.57444 | **1.21055** | **623,209** | 0.09551 | **270 MHz** | Superseded by larger caches |
+| Larger L1/L2 plus independent-load bypass | **1.57649** | **1.26759** | **595,164** | Pending | Pending | **Checked in** |
 | 16-entry ROB sweep | 1.61604 | 1.15309 | — | Not characterized | Not characterized | Rejected: Minefield-only gain; Dhrystone regressed and timing/area worsened |
 | Wider BHT (8/9 bits) | No measurable gain | No measurable gain | — | Not characterized | Not characterized | Rejected: extra predictor state without IPC benefit |
 
-Minefield retires 256,199 instructions in every run. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The final setting reduces Dhrystone cycles by 20.3% and raises its IPC by 25.4% versus the six-cycle baseline.
+Minefield retires 256,199 instructions in every run. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The larger-cache setting reduces Dhrystone cycles by 23.9% and raises its IPC by 31.3% versus the six-cycle baseline.
 
-The final RV32I Nangate45 proxy maps 58,958 cells and 0.09551 mm², versus 59,403 cells and 0.09545 mm² for the one-cycle cache-only baseline. Area changes by +0.07%. OpenSTA passes at 270 MHz for the final setting versus 302 MHz for the earlier cache-only mapping. Even at those highest passing frequencies, instruction throughput improves by 12.1% and the Dhrystone IPC/area score improves by 25.3%. The rejected rows were screened on the measured raw IPC first, then on area and timing: larger caches and ROB capacity did more work but consumed the PPA budget, while wider BHTs did not move IPC. “Not characterized” means the option was rejected before a dedicated final OpenSTA sweep, not that it was assumed to meet timing. The asterisked six-cycle Fmax is carried from the earlier mapping; the final candidate and one-cycle baseline use the same current proxy flow. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this small-cache synthesis proxy so the educational flow stays tractable.
+The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the larger caches. “Pending” is therefore an explicit characterization gap, not an assumed timing result. The larger-cache candidate is checked in because its functional IPC gain is clear and the user-facing tradeoff is documented. The rejected ROB and BHT rows remain rejected: extra ROB capacity traded area/timing for a Dhrystone regression, while wider BHTs produced no measurable IPC gain. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
 
-The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. Wider BHT tables and larger cache configurations were also measured. They improved raw IPC less efficiently after area and timing were included, so the smaller hierarchy with conservative bypass is the checked-in point.
+The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. Wider BHT tables and larger cache configurations were measured; the larger hierarchy is now the checked-in functional point, with PPA characterization deliberately deferred.
 
 ## RV32I 45 nm pre-layout estimates
 

@@ -3,7 +3,7 @@
 // External effects (stores and MMIO reads) are restricted to retirement or head reads.
 module core #(
   parameter integer ROB_BITS=3, BHT_BITS=7,
-  parameter integer LEVELS=2, L1_BITS=4, L2_BITS=6, MEM_CYCLES=1
+  parameter integer LEVELS=2, L1_BITS=6, L2_BITS=7, MEM_CYCLES=1
 )(
   input wire clk, reset,
   output logic [31:0] pc,
