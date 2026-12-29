@@ -86,11 +86,15 @@ module core #(
   assign wb_rd1=dst[h1];
   wire first=!reset && valid[head] && done[head];
   assign trap=first && fault[head];
-  assign retire=first && !fault[head];
+  // Do not retire a store while a younger load still owns the blocking cache.
+  // This preserves the external store-at-commit contract after independent
+  // loads are allowed to pass an older held store.
+  wire store_wait=load_overlap && first && wb_ins[6:0]==7'h23;
+  assign retire=first && !fault[head] && !store_wait;
   wire miss0=retire && actual[head]!=predicted[head];
   // One buffered store may drain in either retiring slot.
   assign retire1=retire && !miss0 && valid[h1] && done[h1] &&
-                 !fault[h1];
+                 !fault[h1] && !(load_overlap && wb_ins1[6:0]==7'h23);
   wire miss1=retire1 && actual[h1]!=predicted[h1];
   assign redirect=miss0 || miss1;
   wire [1:0] pops=retire1 ? 2 : retire ? 1 : 0;
@@ -165,6 +169,7 @@ module core #(
   logic pending;
   logic [T-1:0] load_tag;
   logic [31:0] load_value;
+  logic load_overlap;
 
   // Forward the registered LSU response during its ROB writeback cycle.
   function automatic returning(input [T:0] t);
@@ -247,11 +252,19 @@ module core #(
   wire misaligned=(f[1:0]==1 && ea[0]) || (f[1:0]==2 && |ea[1:0]);
   wire mbad=fence ? f!=0 :
             ((!ram && !port_ok) || misaligned || (load ? (f==3 || f>5) : f>2));
+  // A committed store is kept in a one-entry store queue. Let independent
+  // younger RAM loads pass it, while any same-word or MMIO access remains
+  // ordered. This is the conservative, dependency-safe form of a store-set
+  // predictor and avoids speculative load values escaping the checker.
+  wire store_conflict=held && load &&
+                      (store_addr>=65536 || ea[16:2]==store_addr[16:2]);
   wire busy, response;
   wire [31:0] read_addr, result;
   logic [2:0] load_f;
   logic [T-1:0] request_tag;
-  assign issue[2]=run && !busy && (!held || (draining && store[m])) && vm && !sent[m] && awake[m] &&
+  assign issue[2]=run && !busy && (!draining || store[m]) &&
+                  (!held || (draining && store[m]) || (load && !store_conflict)) &&
+                  vm && !sent[m] && awake[m] &&
                   ((!fence && (!load || ram)) || m==head);
   wire request=issue[2] && load && !mbad;
   wire cache_read;
@@ -290,12 +303,17 @@ module core #(
   always_ff @(posedge clk) begin
     if(reset) begin
       pc<=0; head<=0; tail<=0; count<=0; valid<=0; pending<=0;
+      load_overlap<=0;
       for(int j=0;j<(1<<BHT_BITS);j++) bht[j]<=2'b01;
       done<=0; sent<=0; fault<=0; indirect_valid<=0;
       for(int j=0;j<32;j++) begin
         map_tag[j]<=0; rf[j]<=0;
       end
     end else if(!trap) begin
+      if(redirect) load_overlap<=0;
+      else if(response) load_overlap<=0;
+      if(!redirect && issue[2] && held && load && !store_conflict)
+        load_overlap<=1;
       // Write older slot first so a same-bundle WAW commits the younger value.
       if(retire && wb_rd!=0) rf[wb_rd]<=wb_val;
       if(retire1 && wb_rd1!=0) rf[wb_rd1]<=wb_val1;
@@ -385,7 +403,7 @@ module core #(
     assert(!retire1 || retire);
     assert(!(mem_read && |we));
     assert(!draining || held);
-    assert(!held || !issue[2] || (draining && store[m]));
+    assert(!held || !issue[2] || load || (draining && store[m]));
     assert(!pending || (valid[load_tag] && !done[load_tag]));
     assert(!mem_read || addr<65536 || request_tag==head);
     assert(used<=count);

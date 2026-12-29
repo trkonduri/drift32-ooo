@@ -109,10 +109,13 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 |---|---:|---:|---:|
 | Baseline, six-cycle refill | 1.57279 | 0.96520 | 781,620 |
 | Tuned, one-cycle refill | **1.57433** | **1.14958** | **656,260** |
+| Tuned plus independent-load bypass | 1.57444 | **1.21055** | **623,209** |
 
-Minefield retires 256,199 instructions in both runs. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The tuned setting reduces Dhrystone cycles by 16.0% and raises its IPC by 19.1%.
+Minefield retires 256,199 instructions in every run. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The final setting reduces Dhrystone cycles by 20.3% and raises its IPC by 25.4% versus the six-cycle baseline.
 
-For the 45 nm Nangate45 gate-flow proxy, identical RV32I synthesis runs mapped 58,793 cells and 0.09563 mm² with the six-cycle setting, versus 59,403 cells and 0.09526 mm² with the one-cycle setting. The area change is −0.38%; the throughput-density score IPC/area therefore improves by about 20%. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this small-cache synthesis proxy so the educational flow stays tractable.
+The final RV32I Nangate45 proxy maps 58,958 cells and 0.09551 mm², versus 59,403 cells and 0.09545 mm² for the one-cycle cache-only baseline. Area changes by +0.07%. OpenSTA passes at 270 MHz for the final setting versus 302 MHz for the earlier cache-only mapping. Even at those highest passing frequencies, instruction throughput improves by 12.1% and the Dhrystone IPC/area score improves by 25.3%. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this small-cache synthesis proxy so the educational flow stays tractable.
+
+The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. Wider BHT tables and larger cache configurations were also measured. They improved raw IPC less efficiently after area and timing were included, so the smaller hierarchy with conservative bypass is the checked-in point.
 
 ## RV32I 45 nm pre-layout estimates
 
