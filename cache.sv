@@ -2,7 +2,7 @@
 // from the tag arrays and external read enable. One word per line.
 // Full stores write through and allocate. Partial stores invalidate both copies.
 module data_cache #(
-  parameter integer LEVELS=2, L1_BITS=6, L2_BITS=7, MEM_CYCLES=1
+  parameter integer LEVELS=2, L1_BITS=7, L2_BITS=8, MEM_CYCLES=1
 )(
   input wire clk, reset, flush, request,
   input wire [31:0] ea, data, store_addr,
@@ -28,10 +28,15 @@ module data_cache #(
   assign read_addr={15'b0,address};
   assign l1_hit=LEVELS>=1 && state==FIRST && !flush && !io &&
                 valid1[i] && tag1[i]==address[15:L1_BITS+2];
-  assign l2_hit=LEVELS==2 && state==SECOND && !flush &&
+  // Probe the last-level tags in parallel with the L1 lookup.  This removes
+  // the otherwise unconditional SECOND cycle on an L1 miss while retaining
+  // the L2 array and its hit/refill behavior.
+  wire l2_probe=LEVELS==2 && !flush && !io &&
                 valid2[j] && tag2[j]==address[15:L2_BITS+2];
-  assign miss=!flush && ((state==SECOND && !l2_hit) ||
-              (LEVELS<2 && state==FIRST && !io && !l1_hit));
+  assign l2_hit=LEVELS==2 && !flush && !io &&
+                (state==SECOND || (state==FIRST && !l1_hit)) && l2_probe;
+  assign miss=!flush && ((state==SECOND && LEVELS==2 && !l2_hit) ||
+              (state==FIRST && !io && !l1_hit && (LEVELS<2 || !l2_probe)));
   assign mem_read=!flush && !reset && ((state==REFILL && delay_left==1) ||
                   (state==FIRST && io));
   assign response=mem_read || l1_hit || l2_hit;

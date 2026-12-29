@@ -16,25 +16,25 @@ The default is a dual-dispatch RV32G CPU. Parameter widths are in bits. Increase
 
 | Parameter | Default | Meaning |
 |---|---:|---|
-| ROB_BITS | 3 | 4, 8 or 16 ROB entries for widths 2, 3 or 4 |
+| ROB_BITS | 4 | 4, 8 or 16 ROB entries for widths 2, 3 or 4 |
 | BHT_BITS | 7 | 128 branch counters, supported widths 2 through 10 |
 | LEVELS | 2 | 0 for delayed RAM, 1 for L1 only, 2 for L1 and L2 |
-| L1_BITS | 6 | 64 direct-mapped words, 256 bytes |
-| L2_BITS | 7 | 128 direct-mapped words, 512 bytes |
+| L1_BITS | 7 | 128 direct-mapped words, 512 bytes |
+| L2_BITS | 8 | 256 direct-mapped words, 1 KiB |
 | MEM_CYCLES | 1 | Positive refill delay after a last-level miss |
 
 Use 1 ≤ L1_BITS < L2_BITS ≤ 13. The bounded default data caches keep flip-flop synthesis tractable while reducing the Dhrystone miss path. Fetch still uses separate ideal instruction ports. Rebuild explicitly after changing parameters. The benchmark and waveform targets assume the defaults, so rebuild those before running them.
 
 ```sh
 make -B obj_dir/Vcore
-make -B obj_dir/Vcore PARAMS="-GL1_BITS=4 -GL2_BITS=6"
+make -B obj_dir/Vcore PARAMS="-GROB_BITS=3 -GL1_BITS=6 -GL2_BITS=7"
 ```
 
 ## Memory path
 
 The previous critical path ran from the ROB head through memory selection to mem_read. A FIFO now tracks memory tags at dispatch. Its first tag identifies the oldest unissued operation. The cache registers the address before lookup. At 270 MHz mem_read has 2.002 ns of slack, up from 0.065 ns. The new worst path runs from a source tag to a ROB fault bit. The current default simulator includes the RV32G unit, while the published 45 nm estimates remain for the RV32I build.
 
-[cache.sv](cache.sv) implements a blocking, single-outstanding data hierarchy. An L1 hit responds one cycle after issue, an L2 hit after two and a cold miss after three with the default one-cycle refill. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
+[cache.sv](cache.sv) implements a blocking, single-outstanding data hierarchy. An L1 hit responds one cycle after issue. L2 tags are probed in parallel with the L1 lookup, so an L2 hit or last-level miss does not pay an unconditional extra lookup cycle; a cold miss then waits only for the configured refill delay. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
 
 ## Read the simulation
 
@@ -44,14 +44,15 @@ Open [cache.vcd](cache.vcd) in GTKWave for all RTL signals. The chart samples th
 
 | Cycle | Observed behavior |
 |---|---|
-| 2–4 | Load address 128. An independent ADDI issues in C3. Both caches miss by C4. |
-| 10–12 | RAM supplies 5. The dependent ADDI uses it in C11 to compute 12. A second load hits L1 in C12. |
-| 13–21 | Address 192 returns 9. It shares L1 index 0 with 128, but their L2 indices are 48 and 32. |
-| 22–24 | Address 128 misses L1 and hits L2 in C24. There is no RAM read. |
-| 26 | A byte store writes 42 to address 129 with mask 0010. Both copies of the word are invalidated. |
-| 35–37 | RAM returns 0x00002A05. The final load retires in C37. The low byte still holds 5. |
+| 2–4 | Load address 128. An independent ADDI issues in C3. Both caches miss by C3 and RAM returns 5 in C4. |
+| 5–6 | The dependent ADDI computes 12 and a second load hits L1 in C6. |
+| 7–9 | Address 640 shares the 512-byte L1 index with 128, but has a distinct L2 index; RAM returns 9 in C9. |
+| 10–11 | Address 128 misses L1 and hits L2 in C11, with no RAM read. |
+| 13 | A byte store writes 42 to address 129 with mask 0010. Both copies of the word are invalidated. |
+| 15–16 | The final load misses both levels and RAM returns 0x00002A05. |
+| 18 | The final load retires; the low byte still holds 5. |
 
-The test retires eight instructions in 37 cycles. Its deliberately conflicting addresses stress the cache. [waveform.py](waveform.py) checks all register results and the hit counts.
+The test retires eight instructions in 18 cycles. Its deliberately conflicting addresses stress the cache. [waveform.py](waveform.py) checks all register results and the hit counts.
 
 ## Clock gating
 
@@ -60,7 +61,7 @@ Yosys inserts 177 latch-based Nangate CLKGATE_X8 cells for groups of at least ei
 ### How the core works
 
 - Fetch reads two 32-bit words. Direct jumps use their encoded targets. Conditional branches use 128 two-bit counters. A 32-entry table indexes indirect targets by XORing two five-bit PC slices. Tags and targets hold word addresses in the 64 KiB memory. A four-entry return stack tracks x1 calls and canonical returns at fetch. A redirect clears the stack. Predictions are checked against full addresses at retirement.
-- Rename maps each destination to an eight-entry circular reorder buffer (ROB) slot. The second instruction sees the first instruction's new mapping. Retiring slots can be allocated again on the same edge after old source tags are released. Register x0 always reads zero.
+- Rename maps each destination to a sixteen-entry circular reorder buffer (ROB) slot. The second instruction sees the first instruction's new mapping. Retiring slots can be allocated again on the same edge after old source tags are released. Register x0 always reads zero.
 - Each of two integer banks selects its oldest ready instruction. A third scheduler handles the oldest memory operation. Up to three operations can issue when the queues have a backlog.
 - **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement. The returning load tag also wakes consumers and selects the registered LSU result during ROB writeback. Retirement releases matching source tags to use the committed register file.
 - Retirement updates architectural state in order. A wrong next PC discards younger work at retirement. One store can drain from either retirement slot. The next store can replace it on the same edge. An occupancy bit lets address calculation proceed in parallel with the commit decision. Console reads also wait for the head to avoid consuming input on a wrong path.
@@ -85,22 +86,22 @@ make gated-test
 
 The Dhrystone, variants and PPA targets need network access for hash-checked inputs. The 45 nm flow also needs curl, sha256sum, Yosys 0.52 with ABC and OpenSTA 2.0.17 as sta. Run make clean to remove generated outputs.
 
-The tests cover six game replays, dependencies within a dispatch pair, ROB wraparound, wrong-path stores and input, precise faults and 24,000 generated instructions across 12 seeds. [The reference interpreter](verify.py) checks retired PCs, register results and memory effects. It matched 256,199 game retirements and 791,972 Dhrystone retirements including setup and validation.
+The tests cover six game replays, dependencies within a dispatch pair, ROB wraparound, wrong-path stores and input, precise faults and 24,000 generated instructions across 12 seeds. [The reference interpreter](verify.py) checks retired PCs, register results and memory effects. It matched 256,199 game retirements and 754,423 Dhrystone retirements including setup and validation.
 
 ## RV32I measured IPC
 
-Each run uses the same program binaries. Dhrystone counts 790,571 retirements within 1,000 loop iterations. The Minefield win retires 256,199 instructions. All five configurations matched 791,972 Dhrystone retirements including setup and validation. [variants.sh](variants.sh) specifies every override.
+Each run uses the same program binaries. Dhrystone counts 753,024 retirements inside the 1,000-iteration ROI and 754,423 in the full run. The Minefield win retires 256,199 instructions. [variants.sh](variants.sh) specifies every override.
 
 | Memory configuration | Minefield IPC | Dhrystone IPC |
 |---|---:|---:|
 | Delayed RAM only | 1.354 | 0.518 |
 | 64 B L1 | 1.561 | 0.910 |
 | 64 B L1 and 256 B L2 | 1.573 | 1.004 |
-| Current default, 256 B L1 and 512 B L2 | **1.576** | **1.268** |
+| Previous default, 256 B L1 and 512 B L2 | 1.576 | 1.268 |
 | Small, 4 ROB entries and 3 refill cycles | 1.319 | 0.853 |
-| Large, 16 ROB entries, 128 B L1 and 512 B L2 | 1.617 | 1.019 |
+| Current default, 16 ROB entries, 512 B L1 and 1 KiB L2 | **1.619** | **1.539** |
 
-The larger default hierarchy recorded 16,019 Dhrystone L2 hits and 11,053 last-level misses in the full-program run, including speculative accesses. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption cost cycles compared with that baseline.
+The current default recorded 0 Dhrystone L2 hits and 11,053 last-level misses in the full-program run, including speculative accesses. The wider L1 captures the useful working set while the parallel L2 probe removes an otherwise wasted miss cycle. The previous ideal-memory model reached 1.519 Dhrystone IPC and 1.615 Minefield IPC. The blocking memory port and realistic delay assumption still cost cycles compared with that baseline.
 
 ## PPA and IPC iteration
 
@@ -111,15 +112,18 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 | Baseline, six-cycle refill | 1.57279 | 0.96520 | 781,620 | 0.09563 | 274 MHz* | Reference only |
 | Tuned, one-cycle refill | **1.57433** | **1.14958** | **656,260** | 0.09545 | 302 MHz | Cache-only baseline |
 | Prior tuned plus independent-load bypass | 1.57444 | **1.21055** | **623,209** | 0.09551 | **270 MHz** | Superseded by larger caches |
-| Larger L1/L2 plus independent-load bypass | **1.57649** | **1.26759** | **595,164** | Pending | Pending | **Checked in** |
-| 16-entry ROB sweep | 1.61604 | 1.15309 | — | Not characterized | Not characterized | Rejected: Minefield-only gain; Dhrystone regressed and timing/area worsened |
+| Larger L1/L2 plus independent-load bypass | 1.57649 | 1.26759 | 595,164 | Pending | Pending | Superseded by ROB/cache sweep |
+| 16-entry ROB, 256 B L1 / 512 B L2 | 1.618 | 1.462 | 515,182 | Not characterized | Not characterized | Intermediate: ROB gain, cache still bottlenecked |
+| 16-entry ROB, 512 B L1 / 1 KiB L2 | **1.619** | **1.539** | **489,171** | Not characterized | Not characterized | **Selected**: best measured Dhrystone IPC |
+| 32-entry ROB, 512 B L1 / 1 KiB L2 | — | 1.502 | 501,193 | Not characterized | Not characterized | Rejected: no Dhrystone gain; extra ROB area |
 | Wider BHT (8/9 bits) | No measurable gain | No measurable gain | — | Not characterized | Not characterized | Rejected: extra predictor state without IPC benefit |
+| L2 enlarged to 4 KiB | — | 1.505 | 500,193 | Not characterized | Not characterized | Rejected: 0.6% gain for disproportionate cache area |
 
-Minefield retires 256,199 instructions in every run. Dhrystone retires 754,423 instructions and the independent checker matches every retirement. The larger-cache setting reduces Dhrystone cycles by 23.9% and raises its IPC by 31.3% versus the six-cycle baseline.
+Minefield retires 256,199 instructions in every run. The selected default retires Dhrystone's 754,423-instruction full run in 490,082 cycles (ROI: 753,024 instructions in 489,171 cycles), for 1.539 IPC. The independent checker matches every retirement. Relative to the previous larger-cache point, the selected configuration cuts ROI cycles by 17.6% and raises Dhrystone IPC by 21.4%.
 
-The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the larger caches. “Pending” is therefore an explicit characterization gap, not an assumed timing result. The larger-cache candidate is checked in because its functional IPC gain is clear and the user-facing tradeoff is documented. The rejected ROB and BHT rows remain rejected: extra ROB capacity traded area/timing for a Dhrystone regression, while wider BHTs produced no measurable IPC gain. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
+The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the larger caches and ROB. “Not characterized” is therefore an explicit gap, not an assumed timing result. The selected candidate is within the requested architectural search budget, but it needs a fresh synthesis before making a PPA claim. The rejected rows remain documented: a 32-entry ROB added state without Dhrystone benefit, wider BHTs produced no measurable IPC gain, and a 4 KiB L2 bought only a 0.6% IPC increase. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
 
-The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. Wider BHT tables and larger cache configurations were measured; the larger hierarchy is now the checked-in functional point, with PPA characterization deliberately deferred.
+The load bypass follows the split issue and load/store dependency ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html) and [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. The selected point combines that bypass with a 16-entry ROB, a 512-byte L1, a 1 KiB L2 and a parallel L2 tag probe. Wider BHT tables, 32-entry ROBs and larger L2 configurations were measured and rejected where they did not improve Dhrystone proportionally; fresh PPA characterization is deliberately deferred.
 
 ## RV32I 45 nm pre-layout estimates
 

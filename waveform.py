@@ -6,13 +6,13 @@ def load(rd,offset):
     return offset<<20 | 2<<12 | rd<<7 | 3
 
 def program():
-    # 128 and 192 share an L1 index and have distinct L2 indices.
+    # 128 and 640 share the 512-byte L1 index and have distinct 1 KiB L2 indices.
     words=[load(1,128), 0x00708113, 0x02a00193, load(4,128),
-           load(5,192),load(6,128), 0x083000a3, load(7,128),0x00100073]
-    image=bytearray(196)
+           load(5,640),load(6,128), 0x083000a3, load(7,128),0x00100073]
+    image=bytearray(644)
     for j,w in enumerate(words): struct.pack_into('<I',image,j*4,w)
     struct.pack_into('<I',image,128,5)
-    struct.pack_into('<I',image,192,9)
+    struct.pack_into('<I',image,640,9)
     rom=Path('build45/conflict.bin')
     rom.write_bytes(image)
     return rom
@@ -24,8 +24,8 @@ if __name__=='__main__':
     assert 'L1 1, L2 1, misses 3' in run.stderr
     assert [int(l.split()[4]) for l in run.stderr.splitlines() if l.startswith('R ') and int(l.split()[3])]==[5,12,42,5,9,5,0x2a05]
     rows=[list(map(int,l.split())) for l in Path('build45/samples.txt').read_text().splitlines()]
-    assert len(rows)==37 and [r[0] for r in rows if r[6]]==[10,21,35]
-    assert [r[0] for r in rows if r[4]]==[24]
+    assert len(rows)==18 and [r[0] for r in rows if r[6]]==[4,9,16]
+    assert [r[0] for r in rows if r[4]]==[11]
     x0,dx=180,32
     svg=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 570" width="1400" height="570" font-family="DejaVu Sans,sans-serif">',
          '<rect width="1400" height="570" rx="16" fill="#10233b"/>']
@@ -49,9 +49,9 @@ if __name__=='__main__':
             for j,r in enumerate(rows):
                 v=fn(r)
                 label(x0+16+j*dx,y-5,v,16,'#78eed1' if v else '#7f96ad','middle')
-    label(30,513,'C10   RAM returns 5',18,'#88baff')
-    label(365,513,'C12   L1 hit',18,'#6de5c5')
-    label(650,513,'C24   L2 hit',18,'#6de5c5')
-    label(950,513,'C26   Byte store invalidates both copies',18,'#ffba75')
-    label(30,548,'C35   RAM returns 0x00002A05 after the partial store. The last load retires in C37.',18)
+    label(30,513,'C4   RAM returns 5',18,'#88baff')
+    label(365,513,'C6   L1 hit',18,'#6de5c5')
+    label(650,513,'C11   L2 hit',18,'#6de5c5')
+    label(950,513,'C13   Byte store invalidates both copies',18,'#ffba75')
+    label(30,548,'C16   RAM returns 0x00002A05 after the partial store. The last load retires in C18.',18)
     Path('waveform.svg').write_text('\n'.join(svg+['</svg>'])+'\n')

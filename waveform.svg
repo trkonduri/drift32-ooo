@@ -38,135 +38,59 @@
 <path d="M692 90v385" stroke="#2e4560"/>
 <text x="740" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">18</text>
 <path d="M724 90v385" stroke="#2e4560"/>
-<text x="772" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">19</text>
-<path d="M756 90v385" stroke="#2e4560"/>
-<text x="804" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">20</text>
-<path d="M788 90v385" stroke="#2e4560"/>
-<text x="836" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">21</text>
-<path d="M820 90v385" stroke="#2e4560"/>
-<text x="868" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">22</text>
-<path d="M852 90v385" stroke="#2e4560"/>
-<text x="900" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">23</text>
-<path d="M884 90v385" stroke="#2e4560"/>
-<text x="932" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">24</text>
-<path d="M916 90v385" stroke="#2e4560"/>
-<text x="964" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">25</text>
-<path d="M948 90v385" stroke="#2e4560"/>
-<text x="996" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">26</text>
-<path d="M980 90v385" stroke="#2e4560"/>
-<text x="1028" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">27</text>
-<path d="M1012 90v385" stroke="#2e4560"/>
-<text x="1060" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">28</text>
-<path d="M1044 90v385" stroke="#2e4560"/>
-<text x="1092" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">29</text>
-<path d="M1076 90v385" stroke="#2e4560"/>
-<text x="1124" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">30</text>
-<path d="M1108 90v385" stroke="#2e4560"/>
-<text x="1156" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">31</text>
-<path d="M1140 90v385" stroke="#2e4560"/>
-<text x="1188" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">32</text>
-<path d="M1172 90v385" stroke="#2e4560"/>
-<text x="1220" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">33</text>
-<path d="M1204 90v385" stroke="#2e4560"/>
-<text x="1252" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">34</text>
-<path d="M1236 90v385" stroke="#2e4560"/>
-<text x="1284" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">35</text>
-<path d="M1268 90v385" stroke="#2e4560"/>
-<text x="1316" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">36</text>
-<path d="M1300 90v385" stroke="#2e4560"/>
-<text x="1348" y="79" fill="#c1d4ea" font-size="14" text-anchor="middle">37</text>
-<path d="M1332 90v385" stroke="#2e4560"/>
 <text x="30" y="120" fill="#edf6ff" font-size="16" text-anchor="start">LSU issue</text>
-<path d="M180 125 V125h32 V100h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V100h32 V125h32 V100h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V100h32 V125h32 V125h32 V100h32 V125h32 V100h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32 V125h32" stroke="#88baff" fill="none" stroke-width="3"/>
+<path d="M180 125 V125h32 V100h32 V125h32 V125h32 V100h32 V125h32 V100h32 V125h32 V125h32 V100h32 V125h32 V100h32 V125h32 V100h32 V125h32 V125h32 V125h32 V125h32" stroke="#88baff" fill="none" stroke-width="3"/>
 <text x="30" y="168" fill="#edf6ff" font-size="16" text-anchor="start">L1 hit</text>
-<path d="M180 173 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V148h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
+<path d="M180 173 V173h32 V173h32 V173h32 V173h32 V173h32 V148h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
 <text x="30" y="216" fill="#edf6ff" font-size="16" text-anchor="start">L2 hit</text>
-<path d="M180 221 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V196h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
+<path d="M180 221 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V196h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
 <text x="30" y="264" fill="#edf6ff" font-size="16" text-anchor="start">Cache miss</text>
-<path d="M180 269 V269h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32" stroke="#ffba75" fill="none" stroke-width="3"/>
+<path d="M180 269 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32" stroke="#ffba75" fill="none" stroke-width="3"/>
 <text x="30" y="312" fill="#edf6ff" font-size="16" text-anchor="start">RAM read</text>
-<path d="M180 317 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V292h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V292h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V292h32 V317h32 V317h32" stroke="#88baff" fill="none" stroke-width="3"/>
+<path d="M180 317 V317h32 V317h32 V317h32 V292h32 V317h32 V317h32 V317h32 V317h32 V292h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V292h32 V317h32 V317h32" stroke="#88baff" fill="none" stroke-width="3"/>
 <text x="30" y="360" fill="#edf6ff" font-size="16" text-anchor="start">Store</text>
-<path d="M180 365 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V340h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32" stroke="#ffba75" fill="none" stroke-width="3"/>
+<path d="M180 365 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V340h32 V365h32 V365h32 V365h32 V365h32 V365h32" stroke="#ffba75" fill="none" stroke-width="3"/>
 <text x="30" y="408" fill="#edf6ff" font-size="16" text-anchor="start">Retire count</text>
 <text x="196" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="228" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="260" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="292" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="324" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="356" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="388" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="420" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
+<text x="356" y="408" fill="#78eed1" font-size="16" text-anchor="middle">2</text>
+<text x="388" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
+<text x="420" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
 <text x="452" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="484" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="516" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="548" y="408" fill="#78eed1" font-size="16" text-anchor="middle">2</text>
-<text x="580" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
-<text x="612" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
+<text x="516" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
+<text x="548" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
+<text x="580" y="408" fill="#78eed1" font-size="16" text-anchor="middle">2</text>
+<text x="612" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="644" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="676" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="708" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="740" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="772" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="804" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="836" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="868" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="900" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
-<text x="932" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="964" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="996" y="408" fill="#78eed1" font-size="16" text-anchor="middle">2</text>
-<text x="1028" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1060" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1092" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1124" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1156" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1188" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1220" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1252" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1284" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1316" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="1348" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
+<text x="740" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
 <text x="30" y="456" fill="#edf6ff" font-size="16" text-anchor="start">ROB entries</text>
 <text x="196" y="456" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="228" y="456" fill="#78eed1" font-size="16" text-anchor="middle">2</text>
 <text x="260" y="456" fill="#78eed1" font-size="16" text-anchor="middle">4</text>
 <text x="292" y="456" fill="#78eed1" font-size="16" text-anchor="middle">6</text>
 <text x="324" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="356" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="388" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="420" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="452" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="484" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="516" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="548" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="580" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="612" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="644" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="676" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="708" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="740" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="772" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="804" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="836" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="868" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="900" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="932" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="964" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="996" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1028" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1060" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1092" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1124" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1156" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1188" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1220" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1252" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1284" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1316" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="1348" y="456" fill="#78eed1" font-size="16" text-anchor="middle">8</text>
-<text x="30" y="513" fill="#88baff" font-size="18" text-anchor="start">C10   RAM returns 5</text>
-<text x="365" y="513" fill="#6de5c5" font-size="18" text-anchor="start">C12   L1 hit</text>
-<text x="650" y="513" fill="#6de5c5" font-size="18" text-anchor="start">C24   L2 hit</text>
-<text x="950" y="513" fill="#ffba75" font-size="18" text-anchor="start">C26   Byte store invalidates both copies</text>
-<text x="30" y="548" fill="#edf6ff" font-size="18" text-anchor="start">C35   RAM returns 0x00002A05 after the partial store. The last load retires in C37.</text>
+<text x="356" y="456" fill="#78eed1" font-size="16" text-anchor="middle">10</text>
+<text x="388" y="456" fill="#78eed1" font-size="16" text-anchor="middle">10</text>
+<text x="420" y="456" fill="#78eed1" font-size="16" text-anchor="middle">11</text>
+<text x="452" y="456" fill="#78eed1" font-size="16" text-anchor="middle">12</text>
+<text x="484" y="456" fill="#78eed1" font-size="16" text-anchor="middle">14</text>
+<text x="516" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="548" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="580" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="612" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="644" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="676" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="708" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="740" y="456" fill="#78eed1" font-size="16" text-anchor="middle">16</text>
+<text x="30" y="513" fill="#88baff" font-size="18" text-anchor="start">C4   RAM returns 5</text>
+<text x="365" y="513" fill="#6de5c5" font-size="18" text-anchor="start">C6   L1 hit</text>
+<text x="650" y="513" fill="#6de5c5" font-size="18" text-anchor="start">C11   L2 hit</text>
+<text x="950" y="513" fill="#ffba75" font-size="18" text-anchor="start">C13   Byte store invalidates both copies</text>
+<text x="30" y="548" fill="#edf6ff" font-size="18" text-anchor="start">C16   RAM returns 0x00002A05 after the partial store. The last load retires in C18.</text>
 </svg>
