@@ -39,8 +39,15 @@ module data_cache #(
                 (state==SECOND || (state==FIRST && !l1_hit)) && l2_probe;
   assign miss=!flush && ((state==SECOND && LEVELS==2 && !l2_hit) ||
               (state==FIRST && !io && !l1_hit && (LEVELS<2 || !l2_probe)));
+  // With the checked-in one-cycle refill model, a cold miss can launch the
+  // RAM read as soon as the parallel L2 probe fails.  The harness supplies
+  // `data` in the same evaluation tick, so this avoids an otherwise empty
+  // REFILL state cycle.  Longer refill models retain the explicit REFILL
+  // countdown below.
+  wire fast_miss_read=(MEM_CYCLES==1 && state==FIRST && !io && !l1_hit &&
+                       (LEVELS<2 || !l2_probe));
   assign mem_read=!flush && !reset && ((state==REFILL && delay_left==1) ||
-                  (state==FIRST && io));
+                  (state==FIRST && io) || fast_miss_read);
   assign response=mem_read || l1_hit || l2_hit;
   assign result=l1_hit ? line1[i] : l2_hit ? line2[j] : data;
   always_ff @(posedge clk) begin

@@ -4,7 +4,7 @@
 module core #(
   parameter integer ROB_BITS=5, BHT_BITS=7, BTB_BITS=6,
   parameter integer LEVELS=2, L1_BITS=8, L2_BITS=10, MEM_CYCLES=1,
-  parameter integer WIDTH=5
+  parameter integer WIDTH=5, BYPASS_DEPTH=5
 )(
   input wire clk, reset,
   output logic [31:0] pc,
@@ -90,25 +90,34 @@ module core #(
   // is intentionally single-entry.
   assign wb_pc=rpc[head];
   assign wb_ins=inst[head];
-  assign wb_val=value[head];
+  // A cache response is available for forwarding in the cycle before the
+  // ROB done bit is clocked.  Expose that value to retirement as well so a
+  // load at the head need not wait an additional commit cycle.
+  function automatic [31:0] result_now(input [T-1:0] k);
+    result_now=(pending && load_tag==k) ? load_value : value[k];
+  endfunction
+  function automatic done_now(input [T-1:0] k);
+    done_now=done[k] || (pending && load_tag==k);
+  endfunction
+  assign wb_val=result_now(head);
   assign wb_rd=dst[head];
   assign wb_pc1=rpc[h1];
   assign wb_ins1=inst[h1];
-  assign wb_val1=value[h1];
+  assign wb_val1=result_now(h1);
   assign wb_rd1=dst[h1];
   assign wb_pc2=rpc[h2];
   assign wb_ins2=inst[h2];
-  assign wb_val2=value[h2];
+  assign wb_val2=result_now(h2);
   assign wb_rd2=dst[h2];
   assign wb_pc3=rpc[h3];
   assign wb_ins3=inst[h3];
-  assign wb_val3=value[h3];
+  assign wb_val3=result_now(h3);
   assign wb_rd3=dst[h3];
   assign wb_pc4=rpc[h4];
   assign wb_ins4=inst[h4];
-  assign wb_val4=value[h4];
+  assign wb_val4=result_now(h4);
   assign wb_rd4=dst[h4];
-  wire first=!reset && valid[head] && done[head];
+  wire first=!reset && valid[head] && done_now(head);
   assign trap=first && fault[head];
   logic [W-1:0] retire_vec;
   logic [T:0] pops;
@@ -122,7 +131,7 @@ module core #(
     if(first && !fault[head]) begin
       for(int q=0;q<W;q++) begin
         k=head+T'(q);
-        if(!blocked && valid[k] && done[k] && !fault[k] &&
+        if(!blocked && valid[k] && done_now(k) && !fault[k] &&
            !(load_overlap && inst[k][6:0]==7'h23) &&
            !(store_seen && inst[k][6:0]==7'h23)) begin
           retire_vec[q]=1; pops=pops+1'b1;
@@ -379,12 +388,23 @@ module core #(
   end
   always_comb begin : schedule
     logic [T-1:0] k;
+    logic aok,bok;
     v='0;
+    aok=0; bok=0;
     for(int q=0;q<W;q++) e[q]=0;
     for(int age=0; age<N; age++) begin
       k=head+age[T-1:0];
       if(valid[k]) begin
-        if(!serial && !memory[k] && !done[k] && awake[k]) begin
+        aok=ready(src_a[k]); bok=ready(src_b[k]);
+        // Allow a younger ALU in the same issue bundle to consume the
+        // combinational result of an older selected ALU.  This is a bounded
+        // one-cycle bypass across the five identical pipes; loads remain on
+        // the registered LSU forwarding path.
+        for(int q=0;q<W;q++) if(v[q]) begin
+          if(q<BYPASS_DEPTH && src_a[k][T] && e[q]==src_a[k][T-1:0]) aok=1;
+          if(q<BYPASS_DEPTH && src_b[k][T] && e[q]==src_b[k][T-1:0]) bok=1;
+        end
+        if(!serial && !memory[k] && !done[k] && aok && bok) begin
           for(int q=0;q<W;q++) if(!v[q]) begin
             e[q]=k; v[q]=1; break;
           end
@@ -411,9 +431,17 @@ module core #(
   assign ipm=rpc[m];
   wire [31:0] exec_r[0:W-1], exec_n[0:W-1];
   wire [W-1:0] exec_bad;
+  function automatic [31:0] issue_operand(input [T:0] t, input [4:0] r,
+                                          input integer lane);
+    begin
+      issue_operand=operand(t,r);
+      if(t[T]) for(int q=0;q<W;q++)
+        if(q<lane && q<BYPASS_DEPTH && v[q] && e[q]==t[T-1:0]) issue_operand=exec_r[q];
+    end
+  endfunction
   for(genvar p=0;p<W;p++) begin : integer_pipes
-    int_pipe pipe(inst[e[p]],rpc[e[p]],operand(src_a[e[p]],rs1(inst[e[p]])),
-                  operand(src_b[e[p]],rs2(inst[e[p]])),exec_r[p],exec_n[p],exec_bad[p]);
+    int_pipe pipe(inst[e[p]],rpc[e[p]],issue_operand(src_a[e[p]],rs1(inst[e[p]]),p),
+                  issue_operand(src_b[e[p]],rs2(inst[e[p]]),p),exec_r[p],exec_n[p],exec_bad[p]);
   end
 
   // LSU. Only the 64 KiB RAM is safe for speculative reads. An input read
@@ -437,7 +465,13 @@ module core #(
   wire [31:0] read_addr, result;
   logic [2:0] load_f;
   logic [T-1:0] request_tag;
-  assign issue[2]=run && !busy && (!draining || store[m]) &&
+  // A retiring store owns the external bus for this cycle, but a younger
+  // RAM load can still enter the cache request register alongside it.  The
+  // request has no external side effect until a later refill cycle, and the
+  // same-word case is already rejected by store_conflict.  This removes the
+  // otherwise unconditional one-cycle LSU bubble after every store.
+  assign issue[2]=run && !busy &&
+                  (!draining || store[m] || (load && ram && !mbad)) &&
                   (!held || (draining && store[m]) || (load && !store_conflict)) &&
                   vm && !sent[m] && awake[m] &&
                   ((!fence && (!load || ram)) || m==head);
@@ -495,7 +529,7 @@ module core #(
       // Write older slot first so a same-bundle WAW commits the younger value.
       for(int s=0;s<W;s++) begin : retirement_effects
         if(retire_vec[s]) begin
-          if(dst[head+s[T-1:0]]!=0) rf[dst[head+s[T-1:0]]]<=value[head+s[T-1:0]];
+          if(dst[head+s[T-1:0]]!=0) rf[dst[head+s[T-1:0]]]<=result_now(head+s[T-1:0]);
           if(inst[head+s[T-1:0]][6:0]==7'h63)
             bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]]<=train(bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]],
                      actual[head+s[T-1:0]]!=rpc[head+s[T-1:0]]+4);
@@ -569,6 +603,7 @@ module core #(
 
 `ifndef SYNTHESIS
   initial assert(ROB_BITS>=2 && ROB_BITS<=6 && WIDTH>=1 && WIDTH<=5 &&
+                 BYPASS_DEPTH>=0 && BYPASS_DEPTH<=WIDTH &&
                  BHT_BITS>=2 && BHT_BITS<=10 &&
                  BTB_BITS>=2 && BTB_BITS<=10);
   always @(posedge clk) if(!reset) begin

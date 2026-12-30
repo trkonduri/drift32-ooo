@@ -1,9 +1,18 @@
 RUSH32-OOO | SystemVerilog simulation | Verilator 5.054
-Current checked-in default (five-wide, 32 ROB entries, 1 KiB L1, 4 KiB L2, BTB64, one-cycle refill)
-Minesweeper: 256205 instructions, 96646 cycles, IPC 2.65096, wide 31210, redirects 3927, ROB full 18819, L1 5198, L2 0, misses 32
-Dhrystone ROI: 753024 instructions, 478131 cycles, IPC 1.57493, wide 101992, redirects 5029, ROB full 311970, L1 134989, L2 1000, misses 9023
-Dhrystone full run: 754423 instructions, 478813 cycles, IPC 1.57561
+Current checked-in default (five-wide, 32 ROB entries, 1 KiB L1, 4 KiB L2, BTB64, one-cycle refill, BYPASS_DEPTH=5)
+Minesweeper: 256205 instructions, 81548 cycles, IPC 3.14177, wide 37620, redirects 3927, ROB full 2222, L1 4633, L2 0, misses 32
+Dhrystone ROI: 753024 instructions, 373100 cycles, IPC 2.01829, wide 22991, redirects 5029, ROB full 173974, L1 134984, L2 1000, misses 9022
+Dhrystone full run: 754423 instructions, 373689 cycles, IPC 2.01885
 Matched retirements: 754423
+
+Accepted IPC iterations (Dhrystone ROI)
+Store overlap: 391137 cycles, IPC 1.92522
+Early load retirement: 387131 cycles, IPC 1.94514
+Fast one-cycle miss launch: 378109 cycles, IPC 1.99155
+Same-cycle ALU bypass depth 1/2/3/5: 376103 / 373102 / 373100 / 373100 cycles; IPC 2.00217 / 2.01828 / 2.01829 / 2.01829
+
+Rejected experiments
+L2_BITS=11/12: no cycle change; ROB_BITS=6: no cycle change; retired gshare: 615069 cycles and 100020 redirects; full-word store-to-load forwarding: no cycle change.
 
 Historical variants (captured before the RUSH32 tuning pass)
 Minesweeper then Dhrystone in each pair

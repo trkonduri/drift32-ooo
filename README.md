@@ -26,6 +26,7 @@ The default is a five-wide RV32G CPU. `WIDTH` controls the number of rename, int
 | L1_BITS | 8 | 256 direct-mapped words, 1 KiB of data |
 | L2_BITS | 10 | 1,024 direct-mapped words, 4 KiB of data |
 | MEM_CYCLES | 1 | Positive refill delay after a last-level miss |
+| BYPASS_DEPTH | 5 | Maximum number of earlier ALU issue lanes that may feed same-cycle bypass |
 
 Use 1 ≤ L1_BITS < L2_BITS ≤ 13. The bounded default data caches keep flip-flop synthesis tractable while reducing the Dhrystone miss path. Fetch still uses separate ideal instruction ports. Rebuild explicitly after changing parameters. The benchmark and waveform targets assume the defaults, so rebuild those before running them.
 
@@ -38,25 +39,24 @@ make -B obj_dir/Vcore PARAMS="-GROB_BITS=3 -GL1_BITS=6 -GL2_BITS=7"
 
 The previous critical path ran from the ROB head through memory selection to mem_read. A FIFO now tracks memory tags at dispatch. Its first tag identifies the oldest unissued operation. The cache registers the address before lookup. At 270 MHz mem_read has 2.002 ns of slack, up from 0.065 ns. The new worst path runs from a source tag to a ROB fault bit. The current default simulator includes the RV32G unit, while the published 45 nm estimates remain for the RV32I build.
 
-[cache.sv](cache.sv) implements a blocking data hierarchy with a pipelined L1-hit path. An L1 hit responds one cycle after issue, and the next L1 load can be accepted in that response cycle. L2 tags are probed in parallel with the L1 lookup, so an L2 hit or last-level miss does not pay an unconditional extra lookup cycle; a cold miss then waits only for the configured refill delay. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
+[cache.sv](cache.sv) implements a blocking data hierarchy with a pipelined L1-hit path. An L1 hit responds one cycle after issue, and the next L1 load can be accepted in that response cycle. L2 tags are probed in parallel with the L1 lookup. With the checked-in one-cycle refill model, a cold miss launches its RAM read immediately after the failed parallel probe instead of spending an empty REFILL cycle. Independent integer instructions can still execute. Full-word stores write through and allocate both levels. Partial stores invalidate matching words and update RAM using byte enables. Console accesses bypass both levels. Wrong-path requests are cancelled on redirect. Speculative refills that completed before a redirect can remain cached.
 
 ## Read the simulation
 
-![17 cycles from the conflict test](waveform.svg)
+![13 cycles from the conflict test](waveform.svg)
 
 Open [cache.vcd](cache.vcd) in GTKWave for all RTL signals. The chart samples the settled inputs before each rising edge after reset. The 1 ns simulation period is illustrative. Orange marks misses and stores, green marks hits. A miss pulse starts a refill. RAM read pulses appear only when external data is consumed in this test.
 
 | Cycle | Observed behavior |
 |---|---|
-| 2–4 | Load address 128. An independent ADDI issues in C3. Both caches miss by C3 and RAM returns 5 in C4. |
-| 5–6 | The dependent ADDI computes 12 and a second load hits L1 in C6. |
-| 7–8 | Address 1152 shares the 1 KiB L1 index with 128, but has a distinct 4 KiB L2 index; RAM returns 9 in C8. |
-| 10 | Address 128 misses L1 and hits L2 in C10, with no RAM read. |
-| 12 | A byte store writes 42 to address 129 with mask 0010. Both copies of the word are invalidated. |
-| 14–15 | The final load misses both levels and RAM returns 0x00002A05. |
-| 17 | The final load retires; the low byte still holds 5. |
+| 2–3 | Load address 128. An independent ADDI issues in C2. RAM returns 5 in C3. |
+| 4–5 | The dependent ADDI computes 12 and a second load hits L1 in C5. |
+| 6 | Address 1152 shares the 1 KiB L1 index with 128, but has a distinct 4 KiB L2 index; RAM returns 9 in C6. |
+| 8 | Address 128 misses L1 and hits L2 in C8, with no RAM read. |
+| 10 | A byte store writes 42 to address 129 with mask 0010. Both copies of the word are invalidated. |
+| 12–13 | The final load misses both levels, RAM returns 0x00002A05, and the load retires in C13. |
 
-The test retires eight instructions in 17 cycles. Its deliberately conflicting addresses stress the cache. [waveform.py](waveform.py) checks all register results and the hit counts.
+The test retires eight instructions in 13 cycles. Its deliberately conflicting addresses stress the cache. [waveform.py](waveform.py) checks all register results and the hit counts.
 
 ## Clock gating
 
@@ -66,8 +66,8 @@ Yosys inserts 177 latch-based Nangate CLKGATE_X8 cells for groups of at least ei
 
 - Fetch reads five 32-bit words. Direct jumps use their encoded targets. Conditional branches use 128 two-bit counters. The parameterized default 64-entry table indexes indirect targets by XORing PC slices; `-GBTB_BITS=5` restores the 32-entry comparison point. Tags and targets hold word addresses in the 64 KiB memory. A four-entry return stack tracks x1 calls and canonical returns at fetch. A redirect clears the stack. Predictions are checked against full addresses at retirement.
 - Rename maps each destination to a 32-entry circular reorder buffer (ROB) slot by default. Each later instruction in a fetch bundle sees the older lanes' new mappings. Retiring slots can be allocated again on the same edge after old source tags are released. Register x0 always reads zero.
-- The split integer scheduler age-orders all ready non-memory operations and selects up to five for the identical ALU pipes. A separate scheduler handles one oldest memory operation through the LSU. This follows BOOM's age-ordered issue policy without adding a full collapsing issue queue; measured IPC remains workload-dependent because the single LSU and in-order commit window can be the bottleneck.
-- **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement. The returning load tag also wakes consumers and selects the registered LSU result during ROB writeback. Retirement releases matching source tags to use the committed register file.
+- The split integer scheduler age-orders all ready non-memory operations and selects up to five for the identical ALU pipes. A separate scheduler handles one oldest memory operation through the LSU. Earlier selected ALU lanes can feed later selected lanes through a bounded same-cycle bypass (`BYPASS_DEPTH`); loads remain on the registered LSU forwarding path. This follows BOOM's age-ordered issue policy without adding a full collapsing issue queue; measured IPC remains workload-dependent because the single LSU and in-order commit window can be the bottleneck.
+- **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement, or an older selected ALU result in the same issue bundle. The returning load tag also wakes consumers and selects the registered LSU result during ROB writeback; the head can retire that forwarded load without waiting for a second done-bit cycle. Retirement releases matching source tags to use the committed register file.
 - Retirement updates architectural state in order. A wrong next PC discards younger work at retirement. One store can drain from either retirement slot. The next store can replace it on the same edge. An occupancy bit lets address calculation proceed in parallel with the commit decision. Console reads also wait for the head to avoid consuming input on a wrong path.
 
 The model assumes 64 KiB of little-endian RAM with fixed latency and separate instruction and data ports. Word addresses 0x10000 and 0x10004 provide console output and input. Faults, ECALL and EBREAK halt at the head. Neither build includes privileged mode or an OS. The G build enables multiplication.
@@ -105,9 +105,9 @@ Each run uses the same program binaries. Dhrystone counts 753,024 retirements in
 | Previous default, 256 B L1 and 512 B L2 | 1.576 | 1.268 |
 | Small, 4 ROB entries and 3 refill cycles | 1.319 | 0.853 |
 | Previous two-wide default, 16 ROB entries, 512 B L1 and 1 KiB L2 | 1.638 | 1.619 |
-| Current five-wide default, 32 ROB entries, 1 KiB L1 and 4 KiB L2 | **2.651** | **1.575** |
+| Current optimized five-wide default, 32 ROB entries, 1 KiB L1 and 4 KiB L2 | **3.142** | **2.018** |
 
-The current five-wide run recorded 1,000 Dhrystone L2 hits and 9,023 last-level misses in the ROI, including speculative accesses. The larger caches reduce misses, but the single LSU and dependency-heavy Dhrystone loop still limit average IPC; five-wide is an issue-width capability, not a promise of five retired instructions per cycle on every workload.
+The current optimized run records 1,000 Dhrystone L2 hits and 9,022 last-level misses in the ROI, including speculative accesses. It retires 256,205 Minesweeper instructions in 81,548 cycles (3.14177 IPC) and 753,024 Dhrystone ROI instructions in 373,100 cycles (2.01829 IPC). Five-wide is an issue/retirement capacity, not a promise of five retired instructions per cycle: the single LSU, in-order commit window and dependency-heavy Dhrystone loop remain the limiting factors.
 
 ## PPA and IPC iteration
 
@@ -126,20 +126,25 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 | + pipelined L1-hit acceptance | 1.638 | 1.578 | 477,172 | Not characterized | Not characterized | Base before BTB sweep |
 | + 64-entry BTB with compatible hash | **1.638** | **1.619** | **465,184** | Not characterized | Not characterized | Historical two-wide best |
 | 32-entry ROB, 512 B L1 / 1 KiB L2 | — | 1.502 | 501,193 | Not characterized | Not characterized | Rejected: no Dhrystone gain; extra ROB area |
-| Five-wide, 32-entry ROB, 1 KiB L1 / 4 KiB L2 | **2.651** | 1.575 | **478,131** | Not characterized | Not characterized | **Current selected**: IPC gain on Minesweeper; Dhrystone is LSU-limited |
+| Five-wide, 32-entry ROB, 1 KiB L1 / 4 KiB L2 | 2.651 | 1.575 | 478,131 | Not characterized | Not characterized | Previous selected point |
+| Store-overlap + early load retirement + fast one-cycle miss | 2.669 | 1.992 | 378,109 | Not characterized | Not characterized | Accepted: removes LSU/store and load-commit bubbles |
+| Same-cycle ALU bypass, depth 1 | 3.029 | 2.002 | 376,103 | Not characterized | Not characterized | Measured tradeoff |
+| Same-cycle ALU bypass, depth 2 | 3.113 | 2.018 | 373,102 | Not characterized | Not characterized | Measured tradeoff |
+| Same-cycle ALU bypass, depth 3 | 3.133 | 2.018 | 373,100 | Not characterized | Not characterized | Timing-balanced candidate |
+| Same-cycle ALU bypass, depth 5 (`BYPASS_DEPTH=5`) | **3.142** | **2.018** | **373,100** | **Pending** | **Pending** | **Current selected**: highest measured IPC; fresh PPA required |
 | Five-wide, 64-entry ROB, 1 KiB L1 / 4 KiB L2 | 2.651 | 1.575 | 478,131 | Not characterized | Not characterized | Rejected: no cycle gain for extra ROB state |
 | Wider BHT (8/9 bits) | No measurable gain | No measurable gain | — | Not characterized | Not characterized | Rejected: extra predictor state without IPC benefit |
 | L2 enlarged to 4 KiB, prior two-wide point | — | 1.505 | 500,193 | Not characterized | Not characterized | Historical: small gain before five-wide retuning |
 
-Minesweeper retires 256,205 instructions in the current run. The five-wide selected default retires Dhrystone's 754,423-instruction full run in 478,813 cycles (ROI: 753,024 instructions in 478,131 cycles), for 1.575 IPC. The independent checker matches every retirement. Relative to the previous two-wide point, the selected configuration raises Minesweeper IPC by 61.8%. Dhrystone remains LSU-limited because the wider front end fills the single-LSU ROB more aggressively; the 4 KiB L2 removes 1,000 ROI misses.
+Minesweeper retires 256,205 instructions in the current run. The optimized five-wide selected default retires Dhrystone's 754,423-instruction full run in 373,689 cycles (ROI: 753,024 instructions in 373,100 cycles), for 2.01885 full-run IPC and 2.01829 ROI IPC. The independent checker matches every retirement. Relative to the previous five-wide point, the selected changes reduce Dhrystone ROI cycles by 22.0% and raise Minesweeper IPC by 18.5%. The single LSU and dependency-heavy Dhrystone loop still prevent sustained 5 IPC.
 
-The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the larger caches and ROB. “Not characterized” is therefore an explicit gap, not an assumed timing result. The selected candidate is within the requested architectural search budget, but it needs a fresh synthesis before making a PPA claim. The rejected rows remain documented: a 32-entry ROB added state without Dhrystone benefit, wider BHTs produced no measurable IPC gain, and a 4 KiB L2 bought only a 0.6% IPC increase. The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
+The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the new bypass and cache-path logic. “Pending” is therefore an explicit gap, not an assumed timing result. The selected candidate is within the requested architectural search budget, but it needs a fresh synthesis before making a PPA claim. Rejected experiments included 8/16 KiB L2 variants (no cycle change), a 64-entry ROB (no cycle change), a retired global-history gshare predictor (615,069 cycles and 100,020 redirects), and full-word store-to-load forwarding (no Dhrystone cycle change). The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
 
 ![PPA and IPC trends](ppa-trends.svg)
 
-The chart separates measured pre-layout points from pending characterization. The area/frequency panel shows the prior measured points and the 50% area envelope (0.1433 mm²); it does not assign an area or Fmax to the selected larger ROB/cache point.
+The chart separates measured pre-layout points from pending characterization. The area/frequency panel shows the prior measured points and the 50% area envelope (0.1433 mm²); it does not assign an area or Fmax to the selected bypass/cache-path point.
 
-The scheduler refinement follows the age-ordered issue and split-queue ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html). The load bypass follows BOOM's load/store dependency ideas described in the [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. The selected point combines that bypass with a 32-entry ROB, a 1 KiB L1, a 4 KiB L2, a parallel L2 tag probe, age-ordered ALU selection, split store address/data tracking and pipelined L1-hit acceptance. A prototype younger-load bypass over an unready older load was tested but did not move Dhrystone, so it was not retained in the critical path. Wider BHT tables and a 64-entry ROB were measured without a Dhrystone cycle improvement; fresh PPA characterization is deliberately deferred.
+The scheduler refinement follows the age-ordered issue and split-queue ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html). The load bypass follows BOOM's load/store dependency ideas described in the [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. The selected point combines that bypass with a 32-entry ROB, a 1 KiB L1, a 4 KiB L2, a parallel L2 tag probe, fast one-cycle cold-miss launch, age-ordered ALU selection, bounded same-cycle ALU bypass (`BYPASS_DEPTH=5`), split store address/data tracking and early load retirement. A prototype younger-load bypass over an unready older load was tested but did not move Dhrystone, so it was not retained in the critical path. Wider BHT tables, a 64-entry ROB and larger caches were measured without a Dhrystone cycle improvement; fresh PPA characterization is deliberately deferred.
 
 The indirect-target buffer is independently parameterized as `BTB_BITS`. A 64-entry default with a compatible PC hash improved both benchmarks; the 32-entry mapping remains available with `-GBTB_BITS=5` for an area comparison.
 
