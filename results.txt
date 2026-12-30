@@ -1,8 +1,8 @@
 RUSH32-OOO | SystemVerilog simulation | Verilator 5.054
-Current checked-in default (five-wide, 32 ROB entries, 1 KiB L1, 4 KiB L2, BTB64, one-cycle refill, BYPASS_DEPTH=5)
-Minesweeper: 256205 instructions, 81548 cycles, IPC 3.14177, wide 37620, redirects 3927, ROB full 2222, L1 4633, L2 0, misses 32
-Dhrystone ROI: 753024 instructions, 373100 cycles, IPC 2.01829, wide 22991, redirects 5029, ROB full 173974, L1 134984, L2 1000, misses 9022
-Dhrystone full run: 754423 instructions, 373689 cycles, IPC 2.01885
+Current checked-in default (five-wide, 32 ROB entries, 1 KiB L1, 4 KiB L2, BTB64, one-cycle refill, BYPASS_DEPTH=5, loop predictor)
+Minesweeper: 256205 instructions, 75733 cycles, IPC 3.38300, wide 38583, redirects 2542, ROB full 1202, L1 4602, L2 0, misses 7
+Dhrystone ROI: 753024 instructions, 275122 cycles, IPC 2.73705, wide 103976, redirects 4031, ROB full 53017, L1 143971, L2 1000, misses 31
+Dhrystone full run: 754423 instructions, 275711 cycles, IPC 2.73693
 Matched retirements: 754423
 
 Accepted IPC iterations (Dhrystone ROI)
@@ -10,6 +10,9 @@ Store overlap: 391137 cycles, IPC 1.92522
 Early load retirement: 387131 cycles, IPC 1.94514
 Fast one-cycle miss launch: 378109 cycles, IPC 1.99155
 Same-cycle ALU bypass depth 1/2/3/5: 376103 / 373102 / 373100 / 373100 cycles; IPC 2.00217 / 2.01828 / 2.01829 / 2.01829
+Same-cycle ALU→LSU bypass: 289112 cycles, IPC 2.60461
+Partial-store cache-line merge: 281120 cycles, IPC 2.67866, 31 misses
+Loop-exit predictor: 275122 cycles, IPC 2.73705, 4031 redirects
 
 Rejected experiments
 L2_BITS=11/12: no cycle change; ROB_BITS=6: no cycle change; retired gshare: 615069 cycles and 100020 redirects; full-word store-to-load forwarding: no cycle change.
@@ -49,7 +52,7 @@ one
 Matched retirements: 791972
 none
 Matched retirements: 791972
-Matched post-ICG trace: ('', PosixPath('build45/conflict.bin')) 8 instructions, 37 cycles, IPC 0.216216, dual 2, redirects 0, ROB full 33, L1 1, L2 1, misses 3
+Matched cache waveform trace: 8 instructions, 13 cycles, IPC 0.615385, L1 2, L2 1, misses 2
 Matched post-ICG trace: ('c',) 2569 instructions, 1745 cycles, IPC 1.47221, dual 1159, redirects 77, ROB full 417, L1 52, L2 5, misses 8
 
 Nangate45 | Yosys 0.52 | OpenSTA 2.0.17

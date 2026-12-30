@@ -55,7 +55,9 @@ example = [load(1,0,128), addi(2,1,7), addi(1,0,35), addi(3,1,0),
 trace = execute(example)
 issued = {int(p):int(c) for typ,c,unit,p in (l.split() for l in trace if l.startswith('I '))}
 commits = [int(l.split()[2]) for l in trace if l.startswith('R ')]
-assert issued[8] < issued[4] and issued[4] == 1+int(next(l for l in trace if l.startswith("L ")).split()[1]) and commits == list(range(0,24,4))
+# The one-cycle RAM response is now visible to wakeup/select in the same
+# cycle as the LSU response, so the dependent ADDI may issue alongside `L`.
+assert issued[8] < issued[4] and issued[4] == int(next(l for l in trace if l.startswith("L ")).split()[1]) and commits == list(range(0,24,4))
 assert any(l.endswith(' 132 42 15') and l.startswith('S ') for l in trace)
 print('PASS: refill forwarding with two versions of x1')
 # A draining store blocks the load port but not independent integer work.

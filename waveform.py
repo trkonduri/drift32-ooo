@@ -21,10 +21,10 @@ if __name__=='__main__':
     run=subprocess.run(['build45/wave/Vcore','',program()],check=True,
                        env=dict(os.environ,TRACE='1'),text=True,capture_output=True)
     print(run.stderr)
-    assert 'L1 1, L2 1, misses 3' in run.stderr
+    assert 'L1 2, L2 1, misses 2' in run.stderr
     assert [int(l.split()[4]) for l in run.stderr.splitlines() if l.startswith('R ') and int(l.split()[3])]==[5,12,42,5,9,5,0x2a05]
     rows=[list(map(int,l.split())) for l in Path('build45/samples.txt').read_text().splitlines()]
-    assert len(rows)==13 and [r[0] for r in rows if r[6]]==[3,6,12]
+    assert len(rows)==13 and [r[0] for r in rows if r[6]]==[3,6]
     assert [r[0] for r in rows if r[4]]==[8]
     x0,dx=180,32
     svg=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 570" width="1400" height="570" font-family="DejaVu Sans,sans-serif">',
@@ -52,6 +52,6 @@ if __name__=='__main__':
     label(30,513,'C3   RAM returns 5',18,'#88baff')
     label(365,513,'C5   L1 hit',18,'#6de5c5')
     label(650,513,'C8   L2 hit',18,'#6de5c5')
-    label(950,513,'C10   Byte store invalidates both copies',18,'#ffba75')
-    label(30,548,'C12   RAM returns 0x00002A05 after the partial store. The last load retires in C13.',18)
+    label(950,513,'C10   Byte store merges into both valid copies',18,'#ffba75')
+    label(30,548,'C12   The merged L1 word returns 0x00002A05. The last load retires in C13.',18)
     Path('waveform.svg').write_text('\n'.join(svg+['</svg>'])+'\n')

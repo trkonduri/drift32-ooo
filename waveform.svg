@@ -31,21 +31,21 @@
 <text x="30" y="120" fill="#edf6ff" font-size="16" text-anchor="start">LSU issue</text>
 <path d="M180 125 V125h32 V100h32 V125h32 V100h32 V100h32 V125h32 V100h32 V125h32 V100h32 V125h32 V100h32 V125h32 V125h32" stroke="#88baff" fill="none" stroke-width="3"/>
 <text x="30" y="168" fill="#edf6ff" font-size="16" text-anchor="start">L1 hit</text>
-<path d="M180 173 V173h32 V173h32 V173h32 V173h32 V148h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
+<path d="M180 173 V173h32 V173h32 V173h32 V173h32 V148h32 V173h32 V173h32 V173h32 V173h32 V173h32 V173h32 V148h32 V173h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
 <text x="30" y="216" fill="#edf6ff" font-size="16" text-anchor="start">L2 hit</text>
 <path d="M180 221 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V221h32 V196h32 V221h32 V221h32 V221h32 V221h32 V221h32" stroke="#6de5c5" fill="none" stroke-width="3"/>
 <text x="30" y="264" fill="#edf6ff" font-size="16" text-anchor="start">Cache miss</text>
-<path d="M180 269 V269h32 V269h32 V244h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V269h32 V244h32 V269h32" stroke="#ffba75" fill="none" stroke-width="3"/>
+<path d="M180 269 V269h32 V269h32 V244h32 V269h32 V269h32 V244h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32 V269h32" stroke="#ffba75" fill="none" stroke-width="3"/>
 <text x="30" y="312" fill="#edf6ff" font-size="16" text-anchor="start">RAM read</text>
-<path d="M180 317 V317h32 V317h32 V292h32 V317h32 V317h32 V292h32 V317h32 V317h32 V317h32 V317h32 V317h32 V292h32 V317h32" stroke="#88baff" fill="none" stroke-width="3"/>
+<path d="M180 317 V317h32 V317h32 V292h32 V317h32 V317h32 V292h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32 V317h32" stroke="#88baff" fill="none" stroke-width="3"/>
 <text x="30" y="360" fill="#edf6ff" font-size="16" text-anchor="start">Store</text>
 <path d="M180 365 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V365h32 V340h32 V365h32 V365h32 V365h32" stroke="#ffba75" fill="none" stroke-width="3"/>
 <text x="30" y="408" fill="#edf6ff" font-size="16" text-anchor="start">Retire count</text>
 <text x="196" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="228" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="260" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
-<text x="292" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
-<text x="324" y="408" fill="#78eed1" font-size="16" text-anchor="middle">2</text>
+<text x="292" y="408" fill="#78eed1" font-size="16" text-anchor="middle">3</text>
+<text x="324" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
 <text x="356" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
 <text x="388" y="408" fill="#78eed1" font-size="16" text-anchor="middle">1</text>
 <text x="420" y="408" fill="#7f96ad" font-size="16" text-anchor="middle">0</text>
@@ -59,7 +59,7 @@
 <text x="228" y="456" fill="#78eed1" font-size="16" text-anchor="middle">5</text>
 <text x="260" y="456" fill="#78eed1" font-size="16" text-anchor="middle">10</text>
 <text x="292" y="456" fill="#78eed1" font-size="16" text-anchor="middle">15</text>
-<text x="324" y="456" fill="#78eed1" font-size="16" text-anchor="middle">19</text>
+<text x="324" y="456" fill="#78eed1" font-size="16" text-anchor="middle">17</text>
 <text x="356" y="456" fill="#78eed1" font-size="16" text-anchor="middle">22</text>
 <text x="388" y="456" fill="#78eed1" font-size="16" text-anchor="middle">26</text>
 <text x="420" y="456" fill="#78eed1" font-size="16" text-anchor="middle">30</text>
@@ -71,6 +71,6 @@
 <text x="30" y="513" fill="#88baff" font-size="18" text-anchor="start">C3   RAM returns 5</text>
 <text x="365" y="513" fill="#6de5c5" font-size="18" text-anchor="start">C5   L1 hit</text>
 <text x="650" y="513" fill="#6de5c5" font-size="18" text-anchor="start">C8   L2 hit</text>
-<text x="950" y="513" fill="#ffba75" font-size="18" text-anchor="start">C10   Byte store invalidates both copies</text>
-<text x="30" y="548" fill="#edf6ff" font-size="18" text-anchor="start">C12   RAM returns 0x00002A05 after the partial store. The last load retires in C13.</text>
+<text x="950" y="513" fill="#ffba75" font-size="18" text-anchor="start">C10   Byte store merges into both valid copies</text>
+<text x="30" y="548" fill="#edf6ff" font-size="18" text-anchor="start">C12   The merged L1 word returns 0x00002A05. The last load retires in C13.</text>
 </svg>

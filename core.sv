@@ -93,6 +93,9 @@ module core #(
   // A cache response is available for forwarding in the cycle before the
   // ROB done bit is clocked.  Expose that value to retirement as well so a
   // load at the head need not wait an additional commit cycle.
+  logic early_response;
+  logic [T-1:0] early_tag;
+  logic [31:0] early_value;
   function automatic [31:0] result_now(input [T-1:0] k);
     result_now=(pending && load_tag==k) ? load_value : value[k];
   endfunction
@@ -153,6 +156,20 @@ module core #(
 
   // A tagged indirect target cache, direct JAL targets and bimodal branches.
   logic [1:0] bht[0:(1<<BHT_BITS)-1];
+  // Small loop predictor for backward conditional branches.  Once a stable
+  // trip count is learned, predict the final iteration as not-taken rather
+  // than paying the usual bimodal exit redirect.
+  localparam integer LOOP_BITS=6, LOOP_N=1<<LOOP_BITS;
+  logic [LOOP_N-1:0] loop_valid;
+  logic [13:0] loop_tag[0:LOOP_N-1];
+  logic [15:0] loop_trip[0:LOOP_N-1], loop_run[0:LOOP_N-1];
+  logic [1:0] loop_conf[0:LOOP_N-1];
+  function automatic [LOOP_BITS-1:0] loop_idx(input [31:0] p);
+    loop_idx=p[LOOP_BITS+1:2];
+  endfunction
+  function automatic loop_hit(input [31:0] p);
+    loop_hit=loop_valid[loop_idx(p)] && loop_tag[loop_idx(p)]==p[15:2];
+  endfunction
   logic [(1<<BTB_BITS)-1:0] indirect_valid;
   logic [13:0] indirect_tag[0:(1<<BTB_BITS)-1];
   logic [13:0] indirect_pc[0:(1<<BTB_BITS)-1];
@@ -173,8 +190,14 @@ module core #(
       predict=p+4;
       case(i[6:0])
         7'h6f: predict=p+{{12{i[31]}},i[19:12],i[20],i[30:21],1'b0};
-        7'h63: if(bht[p[BHT_BITS+1:2]][1])
-          predict=p+{{20{i[31]}},i[7],i[30:25],i[11:8],1'b0};
+        7'h63: begin
+          if(i[31] && loop_hit(p) && loop_conf[loop_idx(p)]>=2 &&
+             loop_run[loop_idx(p)]+16'd1>=loop_trip[loop_idx(p)]) begin
+            predict=p+4;
+          end else if(bht[p[BHT_BITS+1:2]][1]) begin
+            predict=p+{{20{i[31]}},i[7],i[30:25],i[11:8],1'b0};
+          end
+        end
         7'h67: if(i==32'h8067 && depth!=0) predict=ras[0];
         else if(indirect_valid[idx(p)] && indirect_tag[idx(p)]==p[15:2])
           predict={16'b0,indirect_pc[idx(p)],2'b0};
@@ -277,11 +300,18 @@ module core #(
   function automatic returning(input [T:0] t);
     returning=pending && t=={1'b1,load_tag};
   endfunction
+  // Also expose the cache's combinational response in this cycle.  The
+  // blocking cache has one outstanding request tag, so this cannot alias a
+  // different load.
+  function automatic returning_now(input [T:0] t);
+    returning_now=early_response && t=={1'b1,early_tag};
+  endfunction
   function automatic ready(input [T:0] t);
-    ready=returning(t) || !t[T] || done[t[T-1:0]];
+    ready=returning_now(t) || returning(t) || !t[T] || done[t[T-1:0]];
   endfunction
   function automatic [31:0] operand(input [T:0] t, input [4:0] r);
     if(r==0) operand=0;
+    else if(returning_now(t)) operand=early_value;
     else if(returning(t)) operand=load_value;
     else if(t[T]) operand=value[t[T-1:0]];
     else operand=rf[r];
@@ -324,7 +354,7 @@ module core #(
   end
   wire [T:0] kept=used-{{T{1'b0}},issue[2]};
   function automatic [31:0] memory_ea(input [T-1:0] k);
-    memory_ea=operand(src_a[k],rs1(inst[k])) +
+    memory_ea=mem_operand(src_a[k],rs1(inst[k])) +
       {{20{inst[k][31]}},inst[k][31:25],
        inst[k][6:0]==7'h23 ? inst[k][11:7] : inst[k][24:20]};
   endfunction
@@ -351,13 +381,13 @@ module core #(
         if(!found && !blocked && valid[k] && memory[k] && !sent[k]) begin
           if(store[k]) begin
             if(!older_store &&
-               ((!store_addr_valid[k] && ready(src_a[k])) ||
-                (store_addr_valid[k] && awake[k]))) begin
+               ((!store_addr_valid[k] && mem_ready(src_a[k])) ||
+                (store_addr_valid[k] && mem_awake(k)))) begin
               m=k; mpos=T'(q); found=1;
             end
           end else if(inst[k][6:0]==7'h0f) begin
             if(q==0 && awake[k]) begin m=k; mpos=T'(q); found=1; end
-          end else if(inst[k][6:0]==3 && awake[k] && !conflict &&
+          end else if(inst[k][6:0]==3 && mem_awake(k) && !conflict &&
                       (candidate_ea<65536 || k==head)) begin
             m=k; mpos=T'(q); found=1;
           end
@@ -444,9 +474,27 @@ module core #(
                   issue_operand(src_b[e[p]],rs2(inst[e[p]]),p),exec_r[p],exec_n[p],exec_bad[p]);
   end
 
+  // Extend the bounded same-cycle ALU bypass to the separate LSU.  An
+  // address or store payload can consume an older selected ALU result in the
+  // same cycle, removing an otherwise mandatory address/data wait. Loads
+  // still use the registered cache response and preserve age/conflict checks.
+  function automatic mem_ready(input [T:0] t);
+    mem_ready=ready(t);
+    if(t[T]) for(int q=0;q<W;q++)
+      if(q<BYPASS_DEPTH && v[q] && e[q]==t[T-1:0]) mem_ready=1;
+  endfunction
+  function automatic mem_awake(input [T-1:0] k);
+    mem_awake=mem_ready(src_a[k]) && mem_ready(src_b[k]);
+  endfunction
+  function automatic [31:0] mem_operand(input [T:0] t, input [4:0] r);
+    mem_operand=operand(t,r);
+    if(t[T]) for(int q=0;q<W;q++)
+      if(q<BYPASS_DEPTH && v[q] && e[q]==t[T-1:0]) mem_operand=exec_r[q];
+  endfunction
+
   // LSU. Only the 64 KiB RAM is safe for speculative reads. An input read
   // must be oldest, and a pending store retains the port until retirement.
-  wire [31:0] mi=inst[m], base=operand(src_a[m],rs1(mi)), payload=operand(src_b[m],rs2(mi));
+  wire [31:0] mi=inst[m], base=mem_operand(src_a[m],rs1(mi)), payload=mem_operand(src_b[m],rs2(mi));
   wire [2:0] f=mi[14:12];
   wire load=mi[6:0]==3, fence=mi[6:0]==7'h0f;
   wire [31:0] ea=base+{{20{mi[31]}},mi[31:25],store[m] ? mi[11:7] : mi[24:20]};
@@ -473,7 +521,7 @@ module core #(
   assign issue[2]=run && !busy &&
                   (!draining || store[m] || (load && ram && !mbad)) &&
                   (!held || (draining && store[m]) || (load && !store_conflict)) &&
-                  vm && !sent[m] && awake[m] &&
+                  vm && !sent[m] && mem_awake(m) &&
                   ((!fence && (!load || ram)) || m==head);
   wire store_addr_issue=run && vm && store[m] && !sent[m] &&
                         !store_addr_valid[m] && ready(src_a[m]);
@@ -512,11 +560,18 @@ module core #(
     5: extended={16'b0,lane[15:0]};
     default: extended=result;
   endcase
+  assign early_response=response;
+  assign early_tag=request_tag;
+  assign early_value=extended;
   always_ff @(posedge clk) begin
     if(reset) begin
       pc<=0; head<=0; tail<=0; count<=0; valid<=0; pending<=0;
       load_overlap<=0;
       for(int j=0;j<(1<<BHT_BITS);j++) bht[j]<=2'b01;
+      loop_valid<=0;
+      for(int j=0;j<LOOP_N;j++) begin
+        loop_tag[j]<=0; loop_trip[j]<=0; loop_run[j]<=0; loop_conf[j]<=0;
+      end
       done<=0; sent<=0; fault<=0; store_addr_valid<=0; indirect_valid<=0;
       for(int j=0;j<32;j++) begin
         map_tag[j]<=0; rf[j]<=0;
@@ -533,6 +588,29 @@ module core #(
           if(inst[head+s[T-1:0]][6:0]==7'h63)
             bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]]<=train(bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]],
                      actual[head+s[T-1:0]]!=rpc[head+s[T-1:0]]+4);
+          if(inst[head+s[T-1:0]][6:0]==7'h63 && inst[head+s[T-1:0]][31]) begin
+            automatic logic [LOOP_BITS-1:0] li;
+            li=loop_idx(rpc[head+s[T-1:0]]);
+            if(!loop_hit(rpc[head+s[T-1:0]])) begin
+              loop_valid[li]<=1;
+              loop_tag[li]<=rpc[head+s[T-1:0]][15:2];
+              loop_trip[li]<=0;
+              loop_run[li]<=0;
+              loop_conf[li]<=0;
+            end else if(actual[head+s[T-1:0]]!=rpc[head+s[T-1:0]]+4) begin
+              if(loop_run[li]!=16'hffff) loop_run[li]<=loop_run[li]+1'b1;
+            end else begin
+              if(loop_run[li]!=0) begin
+                if(loop_trip[li]==loop_run[li]) begin
+                  if(loop_conf[li]!=3) loop_conf[li]<=loop_conf[li]+1'b1;
+                end else begin
+                  loop_trip[li]<=loop_run[li];
+                  loop_conf[li]<=0;
+                end
+              end
+              loop_run[li]<=0;
+            end
+          end
           if(inst[head+s[T-1:0]][6:0]==7'h67) begin
             indirect_valid[idx(rpc[head+s[T-1:0]])]<=1;
             indirect_tag[idx(rpc[head+s[T-1:0]])]<=rpc[head+s[T-1:0]][15:2];

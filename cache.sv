@@ -24,6 +24,8 @@ module data_cache #(
   wire [L1_BITS-1:0] i=address[L1_BITS+1:2], si=store_addr[L1_BITS+1:2];
   wire [L2_BITS-1:0] j=address[L2_BITS+1:2], sj=store_addr[L2_BITS+1:2];
   wire io=address[16];
+  wire [31:0] store_byte_mask={{8{mask[3]}},{8{mask[2]}},
+                               {8{mask[1]}},{8{mask[0]}}};
   // A hit response is consumed at this edge, so a new load request may be
   // accepted in the same cycle. Misses, MMIO and stores remain blocking.
   assign busy=state!=IDLE && !l1_hit;
@@ -81,8 +83,16 @@ module data_cache #(
             valid2[sj]<=1; tag2[sj]<=store_addr[15:L2_BITS+2]; line2[sj]<=store_data;
           end
         end else begin
-          if(tag1[si]==store_addr[15:L1_BITS+2]) valid1[si]<=0;
-          if(tag2[sj]==store_addr[15:L2_BITS+2]) valid2[sj]<=0;
+          // Merge byte/halfword stores into matching valid lines.  Keeping
+          // the line avoids an external refill for repeated string stores;
+          // non-resident partial stores remain write-through without
+          // allocating unknown bytes.
+          if(valid1[si] && tag1[si]==store_addr[15:L1_BITS+2])
+            line1[si]<=(line1[si] & ~store_byte_mask) |
+                      (store_data & store_byte_mask);
+          if(valid2[sj] && tag2[sj]==store_addr[15:L2_BITS+2])
+            line2[sj]<=(line2[sj] & ~store_byte_mask) |
+                      (store_data & store_byte_mask);
         end
       end
     end
