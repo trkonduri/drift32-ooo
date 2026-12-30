@@ -1,8 +1,8 @@
-// Drift32-OOO: RV32I, dual rename/commit, two integer banks and one LSU.
+// RUSH32-OOO: RV32I, dual rename/commit, two integer banks and one LSU.
 // The two fetch words are always pc and pc+4. Data reads are combinational.
 // External effects (stores and MMIO reads) are restricted to retirement or head reads.
 module core #(
-  parameter integer ROB_BITS=4, BHT_BITS=7,
+  parameter integer ROB_BITS=4, BHT_BITS=7, BTB_BITS=6,
   parameter integer LEVELS=2, L1_BITS=7, L2_BITS=8, MEM_CYCLES=1
 )(
   input wire clk, reset,
@@ -24,7 +24,9 @@ module core #(
   logic [T-1:0] head, tail;
   wire [T-1:0] h1=head+1'b1, t1=tail+1'b1;
   logic [N-1:0] valid, done, fault, sent;
+  logic [N-1:0] store_addr_valid;
   logic [31:0] inst[0:N-1], rpc[0:N-1], value[0:N-1], predicted[0:N-1], actual[0:N-1];
+  logic [31:0] store_ea[0:N-1];
   logic [4:0] dst[0:N-1];
   logic [T:0] src_a[0:N-1], src_b[0:N-1]; // bit T: read a ROB tag, else committed RF
   logic [31:0] rf[0:31];
@@ -102,11 +104,13 @@ module core #(
 
   // A tagged indirect target cache, direct JAL targets and bimodal branches.
   logic [1:0] bht[0:(1<<BHT_BITS)-1];
-  logic [31:0] indirect_valid;
-  logic [13:0] indirect_tag[0:31];
-  logic [13:0] indirect_pc[0:31];
-  function automatic [4:0] idx(input [31:0] p);
-    idx=p[6:2]^p[11:7];
+  logic [(1<<BTB_BITS)-1:0] indirect_valid;
+  logic [13:0] indirect_tag[0:(1<<BTB_BITS)-1];
+  logic [13:0] indirect_pc[0:(1<<BTB_BITS)-1];
+  function automatic [BTB_BITS-1:0] idx(input [31:0] p);
+    // Keep the default five-bit mapping identical to the original BTB while
+    // widening the second slice for larger experiments.
+    idx=p[BTB_BITS+1:2]^p[BTB_BITS+6:7];
   endfunction
   // Fetch-side return stack for conventional x1 calls and RET. It is only
   // speculative predictor state. On any redirect discard it and use the BTB.
@@ -190,8 +194,13 @@ module core #(
   wire draining=(retire && wb_ins[6:0]==7'h23) ||
                 (retire1 && wb_ins1[6:0]==7'h23);
   // Distributed selects over ROB-resident reservation entries. Scan by age,
-  // not numerical tag order. Only the oldest memory operation can claim LSU.
-  logic [T-1:0] e0,e1,m;
+  // not numerical tag order. The two identical integer pipes use an
+  // age-ordered select, rather than steering by ROB-tag parity. Parity
+  // steering made two ready ALU operations contend whenever their circular
+  // tags matched, which is an avoidable scheduler bubble. This is the small
+  // version of BOOM's age-ordered issue policy: choose the oldest two ready
+  // operations and leave the memory queue as a separate class.
+  logic [T-1:0] e0,e1,m,mpos;
   logic v0,v1,vm;
   wire [N-1:0] awake, memory, store;
   for(genvar j=0;j<N;j++) begin : wakeup
@@ -205,13 +214,59 @@ module core #(
   logic [T:0] used;
   wire enq0=push0 && is_mem(ins), enq1=push1 && is_mem(ins1);
   wire [T:0] kept=used-{{T{1'b0}},issue[2]};
+  function automatic [31:0] memory_ea(input [T-1:0] k);
+    memory_ea=operand(src_a[k],rs1(inst[k])) +
+      {{20{inst[k][31]}},inst[k][31:25],
+       inst[k][6:0]==7'h23 ? inst[k][11:7] : inst[k][24:20]};
+  endfunction
+  // The bounded LSQ lets a store capture its address before its data. A
+  // younger load may pass only known, non-conflicting older stores. Stores and
+  // fences remain ordered because this design still has one external buffer.
+  always_comb begin : memory_select
+    logic blocked,found,older_store,conflict;
+    logic [T-1:0] k,older;
+    logic [31:0] candidate_ea;
+    m=mq[0]; mpos=0; blocked=0; found=0; older_store=0;
+    k=0; older=0; candidate_ea=0; conflict=0;
+    for(int q=0;q<N;q++) begin
+      if(q<used) begin
+        k=mq[q]; candidate_ea=memory_ea(k); conflict=0;
+        for(int p=0;p<N;p++) begin
+          if(p<q) begin
+            older=mq[p];
+            if(store[older] &&
+               (!store_addr_valid[older] || store_ea[older]>=65536 ||
+                candidate_ea[16:2]==store_ea[older][16:2])) conflict=1;
+          end
+        end
+        if(!found && !blocked && valid[k] && memory[k] && !sent[k]) begin
+          if(store[k]) begin
+            if(!older_store &&
+               ((!store_addr_valid[k] && ready(src_a[k])) ||
+                (store_addr_valid[k] && awake[k]))) begin
+              m=k; mpos=T'(q); found=1;
+            end
+          end else if(inst[k][6:0]==7'h0f) begin
+            if(q==0 && awake[k]) begin m=k; mpos=T'(q); found=1; end
+          end else if(inst[k][6:0]==3 && awake[k] && !conflict &&
+                      (candidate_ea<65536 || k==head)) begin
+            m=k; mpos=T'(q); found=1;
+          end
+        end
+        if(store[k]) begin
+          older_store=1;
+          if(!store_addr_valid[k]) blocked=1;
+        end else if(inst[k][6:0]==7'h0f) blocked=1;
+      end
+    end
+  end
   assign vm=used!=0;
-  assign m=mq[0];
   always_ff @(posedge clk) begin
     if(reset || redirect) used<=0;
     else begin
       used<=kept+{{T{1'b0}},enq0}+{{T{1'b0}},enq1};
-      if(issue[2]) for(int j=0;j<N-1;j++) mq[j]<=mq[j+1];
+      if(issue[2]) for(int j=0;j<N-1;j++)
+        if(j>=mpos) mq[j]<=mq[j+1];
       if(enq0) mq[kept[T-1:0]]<=tail;
       if(enq1) mq[kept[T-1:0]+T'(enq0)]<=t1;
     end
@@ -223,8 +278,8 @@ module core #(
       k=head+age[T-1:0];
       if(valid[k]) begin
         if(!serial && !memory[k] && !done[k] && awake[k]) begin
-          if(!k[0] && !v0) begin e0=k; v0=1; end
-          if( k[0] && !v1) begin e1=k; v1=1; end
+          if(!v0) begin e0=k; v0=1; end
+          else if(!v1) begin e1=k; v1=1; end
         end
       end
     end
@@ -266,6 +321,8 @@ module core #(
                   (!held || (draining && store[m]) || (load && !store_conflict)) &&
                   vm && !sent[m] && awake[m] &&
                   ((!fence && (!load || ram)) || m==head);
+  wire store_addr_issue=run && vm && store[m] && !sent[m] &&
+                        !store_addr_valid[m] && ready(src_a[m]);
   wire request=issue[2] && load && !mbad;
   wire cache_read;
   wire [31:0] g_addr,g_data,g_val;
@@ -290,7 +347,8 @@ module core #(
     else if(issue[2] && store[m]) held<=1;
     else if(draining) held<=0;
   end
-  wire [4:0] shift={ea[1:0],3'b0};
+  wire [31:0] selected_store_addr=store_addr_valid[m] ? store_ea[m] : ea;
+  wire [4:0] shift={selected_store_addr[1:0],3'b0};
   wire [31:0] lane=result>>{read_addr[1:0],3'b0};
   logic [31:0] extended;
   always_comb case(load_f)
@@ -305,7 +363,7 @@ module core #(
       pc<=0; head<=0; tail<=0; count<=0; valid<=0; pending<=0;
       load_overlap<=0;
       for(int j=0;j<(1<<BHT_BITS);j++) bht[j]<=2'b01;
-      done<=0; sent<=0; fault<=0; indirect_valid<=0;
+      done<=0; sent<=0; fault<=0; store_addr_valid<=0; indirect_valid<=0;
       for(int j=0;j<32;j++) begin
         map_tag[j]<=0; rf[j]<=0;
       end
@@ -331,7 +389,7 @@ module core #(
       end
       if(redirect) begin
         pc<=miss0 ? actual[head] : actual[h1];
-        head<=0; tail<=0; count<=0; valid<=0; pending<=0;
+        head<=0; tail<=0; count<=0; valid<=0; pending<=0; store_addr_valid<=0;
         for(int j=0;j<32;j++) map_tag[j]<=0;
       end else begin
         count<=remaining+{{(T-1){1'b0}},pushes};
@@ -339,6 +397,8 @@ module core #(
         tail<=tail+T'(pushes);
         if(retire) valid[head]<=0;
         if(retire1) valid[h1]<=0;
+        if(retire) store_addr_valid[head]<=0;
+        if(retire1) store_addr_valid[h1]<=0;
         for(int j=0;j<32;j++) map_tag[j]<=release_tag(map_tag[j]);
         for(int j=0;j<N;j++) begin
           src_a[j]<=release_tag(src_a[j]);
@@ -362,12 +422,16 @@ module core #(
         pending<=response;
         if(request) begin request_tag<=m; load_f<=f; end
         if(response) begin load_tag<=request_tag; load_value<=extended; end
+        if(store_addr_issue) begin
+          store_addr_valid[m]<=1;
+          store_ea[m]<=ea;
+        end
         if(issue[2]) begin
           sent[m]<=1; done[m]<=!request; fault[m]<=mbad;
           actual[m]<=ipm+4;
           if(store[m]) begin
-            store_addr<=ea; store_data<=payload<<shift;
-            store_mask<=(f==0 ? 4'h1 : f==1 ? 4'h3 : 4'hf)<<ea[1:0];
+            store_addr<=selected_store_addr; store_data<=payload<<shift;
+            store_mask<=(f==0 ? 4'h1 : f==1 ? 4'h3 : 4'hf)<<selected_store_addr[1:0];
           end
         end
 
@@ -376,6 +440,7 @@ module core #(
         if(push0) begin
           pc<=next0;
           valid[tail]<=1; sent[tail]<=0; done[tail]<=0; fault[tail]<=0;
+          store_addr_valid[tail]<=0;
           rpc[tail]<=pc; inst[tail]<=ins; predicted[tail]<=next0;
           dst[tail]<=dest(ins);
           src_a[tail]<=rename_src(rs1(ins),0);
@@ -385,6 +450,7 @@ module core #(
         if(push1) begin
           pc<=next1;
           valid[t1]<=1; sent[t1]<=0; done[t1]<=0; fault[t1]<=0;
+          store_addr_valid[t1]<=0;
           rpc[t1]<=pc+4; inst[t1]<=ins1; predicted[t1]<=next1;
           dst[t1]<=dest(ins1);
           src_a[t1]<=rename_src(rs1(ins1),1);
@@ -396,7 +462,8 @@ module core #(
   end
 
 `ifndef SYNTHESIS
-  initial assert(ROB_BITS>=2 && ROB_BITS<=4 && BHT_BITS>=2 && BHT_BITS<=10);
+  initial assert(ROB_BITS>=2 && ROB_BITS<=4 && BHT_BITS>=2 && BHT_BITS<=10 &&
+                 BTB_BITS>=2 && BTB_BITS<=10);
   always @(posedge clk) if(!reset) begin
     assert(count==$countones(valid) && count<=N[T:0]);
     assert(tail==head+count[T-1:0]);

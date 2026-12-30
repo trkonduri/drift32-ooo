@@ -1,4 +1,4 @@
-# Drift32-OOO · RV32G
+# RUSH32-OOO · RV32G
 
 The opt-in G configuration adds M, A, F, D, Zicsr and Zifencei to RV32I. Integer registers and addresses remain 32 bits. Floating-point registers hold 64 bits. The [RISC-V G encoding tables](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv-32-64g.html) define the instruction groups.
 

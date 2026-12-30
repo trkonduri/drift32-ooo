@@ -1,5 +1,11 @@
-Drift32-OOO | SystemVerilog simulation | Verilator 5.054
-Default (8 ROB entries, 128 branch counters, L1 16 and L2 64 words, 6 refill cycles)
+RUSH32-OOO | SystemVerilog simulation | Verilator 5.054
+Current checked-in default (16 ROB entries, 512 B L1, 1 KiB L2, BTB64, one-cycle refill)
+Minefield: 256199 instructions, 156402 cycles, IPC 1.63808, dual 111060, redirects 3728, ROB full 3296, L1 4571, L2 0, misses 32
+Dhrystone ROI: 753024 instructions, 465184 cycles, IPC 1.61877, dual 340989, redirects 5029, ROB full 40152, L1 135990, L2 0, misses 11023
+Dhrystone full run: 754423 instructions, 466057 cycles, IPC 1.61874
+Matched retirements: 754423
+
+Historical variants (captured before the RUSH32 tuning pass)
 Minefield then Dhrystone in each pair
 256199 instructions, 162897 cycles, IPC 1.57277, dual 106569, redirects 3745, ROB full 79138, L1 4253, L2 248, misses 32
 790571 instructions, 787558 cycles, IPC 1.00383, dual 342209, redirects 11047, ROB full 644135, L1 113005, L2 19991, misses 21013

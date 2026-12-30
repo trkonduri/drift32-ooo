@@ -8,11 +8,11 @@ OUT = "ppa-trends.svg"
 
 labels = [
     "6-cycle\nrefill", "1-cycle\nrefill", "load\nbypass", "larger\ncaches",
-    "ROB16\n256/512", "selected\nROB16\n512/1K", "ROB32\n512/1K", "L2\n4 KiB",
+    "ROB16\n256/512", "ROB16\n512/1K", "age-ordered\nROB16", "split\nstore addr", "pipelined\nL1 hits", "BTB64\ncompatible hash", "ROB32\n512/1K", "L2\n4 KiB",
 ]
-dhry_ipc = [0.96520, 1.14958, 1.21055, 1.26759, 1.46200, 1.53900, 1.50200, 1.50500]
-mine_ipc = [1.57279, 1.57433, 1.57444, 1.57649, 1.61800, 1.61900, np.nan, np.nan]
-cycles = [781620, 656260, 623209, 595164, 515182, 489171, 501193, 500193]
+dhry_ipc = [0.96520, 1.14958, 1.21055, 1.26759, 1.46200, 1.53900, 1.53939, 1.53939, 1.57814, 1.61877, 1.50200, 1.50500]
+mine_ipc = [1.57279, 1.57433, 1.57444, 1.57649, 1.61800, 1.61900, 1.62243, 1.62276, 1.63761, 1.63808, np.nan, np.nan]
+cycles = [781620, 656260, 623209, 595164, 515182, 489171, 489170, 489170, 477172, 465184, 501193, 500193]
 
 fig, axes = plt.subplots(2, 2, figsize=(15, 9), dpi=160)
 fig.patch.set_facecolor("#10233b")
@@ -27,8 +27,8 @@ x = np.arange(len(labels))
 ax = axes[0, 0]
 ax.plot(x, dhry_ipc, color="#ffba75", marker="o", linewidth=2.5, label="Dhrystone IPC")
 ax.plot(x, mine_ipc, color="#6de5c5", marker="o", linewidth=2.5, label="Minefield IPC")
-ax.scatter([5], [dhry_ipc[5]], s=130, marker="*", color="#ffffff", edgecolor="#ffba75", linewidth=1.3, zorder=5)
-ax.axvline(5, color="#ffffff", linestyle="--", linewidth=1, alpha=0.5)
+ax.scatter([9], [dhry_ipc[9]], s=130, marker="*", color="#ffffff", edgecolor="#ffba75", linewidth=1.3, zorder=5)
+ax.axvline(9, color="#ffffff", linestyle="--", linewidth=1, alpha=0.5)
 ax.set_title("IPC progression", color="white", loc="left", weight="bold")
 ax.set_ylabel("instructions / cycle", color="#d8e7f5")
 ax.set_ylim(0.8, 1.72)
@@ -37,13 +37,13 @@ ax.legend(frameon=False, labelcolor="#d8e7f5", loc="lower right")
 
 ax = axes[0, 1]
 ax.plot(x, np.array(cycles) / 1000, color="#88baff", marker="o", linewidth=2.5)
-ax.scatter([5], [cycles[5] / 1000], s=130, marker="*", color="#ffffff", edgecolor="#88baff", linewidth=1.3, zorder=5)
+ax.scatter([9], [cycles[9] / 1000], s=130, marker="*", color="#ffffff", edgecolor="#88baff", linewidth=1.3, zorder=5)
 ax.fill_between(x, np.array(cycles) / 1000, np.min(cycles) / 1000, color="#88baff", alpha=0.08)
 ax.set_title("Dhrystone ROI cycles", color="white", loc="left", weight="bold")
 ax.set_ylabel("cycles (thousands), lower is better", color="#d8e7f5")
 ax.set_ylim(450, 820)
 ax.set_xticks(x, labels, rotation=28, ha="right")
-ax.annotate("489,171", (5, cycles[5] / 1000), xytext=(5.35, 470), color="#ffffff",
+ax.annotate("465,184", (9, cycles[9] / 1000), xytext=(9.35, 470), color="#ffffff",
             arrowprops={"arrowstyle": "->", "color": "#ffffff"}, fontsize=10)
 
 ax = axes[1, 0]
@@ -83,7 +83,7 @@ ax.set_xticks(xp, power_labels)
 ax.set_ylim(0, 390)
 ax.legend(frameon=False, labelcolor="#d8e7f5", loc="upper left")
 
-fig.suptitle("Drift32-OOO PPA / IPC trends", color="white", fontsize=20, weight="bold", x=0.04, ha="left")
+fig.suptitle("RUSH32-OOO PPA / IPC trends", color="white", fontsize=20, weight="bold", x=0.04, ha="left")
 fig.text(0.04, 0.015, "Measured candidates are plotted directly; selected ROB/cache area and timing remain uncharacterized.",
          color="#b9cde1", fontsize=10)
 fig.tight_layout(rect=[0, 0.04, 1, 0.95])

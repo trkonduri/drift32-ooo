@@ -1,4 +1,4 @@
-"""Build and run the SiFive Dhrystone 2.1 port on Drift32-OOO."""
+"""Build and run the SiFive Dhrystone 2.1 port on RUSH32-OOO."""
 import hashlib
 import os
 from pathlib import Path

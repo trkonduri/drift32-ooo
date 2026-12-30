@@ -24,7 +24,9 @@ module data_cache #(
   wire [L1_BITS-1:0] i=address[L1_BITS+1:2], si=store_addr[L1_BITS+1:2];
   wire [L2_BITS-1:0] j=address[L2_BITS+1:2], sj=store_addr[L2_BITS+1:2];
   wire io=address[16];
-  assign busy=state!=IDLE;
+  // A hit response is consumed at this edge, so a new load request may be
+  // accepted in the same cycle. Misses, MMIO and stores remain blocking.
+  assign busy=state!=IDLE && !l1_hit;
   assign read_addr={15'b0,address};
   assign l1_hit=LEVELS>=1 && state==FIRST && !flush && !io &&
                 valid1[i] && tag1[i]==address[15:L1_BITS+2];
@@ -46,15 +48,18 @@ module data_cache #(
       state<=IDLE; valid1<=0; valid2<=0;
     end else begin
       if(flush) state<=IDLE;
-      else if(request) begin address<=ea[16:0]; state<=FIRST; end
       else if(response) begin
-        state<=IDLE;
         if(!io && !l1_hit && LEVELS>=1) begin
           valid1[i]<=1; tag1[i]<=address[15:L1_BITS+2]; line1[i]<=result;
         end
         if(!io && mem_read && LEVELS==2) begin
           valid2[j]<=1; tag2[j]<=address[15:L2_BITS+2]; line2[j]<=data;
         end
+        if(request && l1_hit) begin
+          address<=ea[16:0]; state<=FIRST;
+        end else state<=IDLE;
+      end else if(request) begin
+        address<=ea[16:0]; state<=FIRST;
       end else if(miss) begin
         state<=REFILL; delay_left<=W'(MEM_CYCLES);
       end else if(state==FIRST) state<=SECOND;

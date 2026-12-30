@@ -24,14 +24,14 @@ if __name__=='__main__':
     assert 'L1 1, L2 1, misses 3' in run.stderr
     assert [int(l.split()[4]) for l in run.stderr.splitlines() if l.startswith('R ') and int(l.split()[3])]==[5,12,42,5,9,5,0x2a05]
     rows=[list(map(int,l.split())) for l in Path('build45/samples.txt').read_text().splitlines()]
-    assert len(rows)==18 and [r[0] for r in rows if r[6]]==[4,9,16]
-    assert [r[0] for r in rows if r[4]]==[11]
+    assert len(rows)==17 and [r[0] for r in rows if r[6]]==[4,8,15]
+    assert [r[0] for r in rows if r[4]]==[10]
     x0,dx=180,32
     svg=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 570" width="1400" height="570" font-family="DejaVu Sans,sans-serif">',
          '<rect width="1400" height="570" rx="16" fill="#10233b"/>']
     def label(x,y,s,size=16,color='#edf6ff',anchor='start'):
         svg.append(f'<text x="{x}" y="{y}" fill="{color}" font-size="{size}" text-anchor="{anchor}">{s}</text>')
-    label(30,44,'Drift32-OOO    /    Data-cache conflict and recovery',26)
+    label(30,44,'RUSH32-OOO    /    Data-cache conflict and recovery',26)
     label(30,79,'Cycle')
     for j,r in enumerate(rows):
         x=x0+j*dx
@@ -51,7 +51,7 @@ if __name__=='__main__':
                 label(x0+16+j*dx,y-5,v,16,'#78eed1' if v else '#7f96ad','middle')
     label(30,513,'C4   RAM returns 5',18,'#88baff')
     label(365,513,'C6   L1 hit',18,'#6de5c5')
-    label(650,513,'C11   L2 hit',18,'#6de5c5')
-    label(950,513,'C13   Byte store invalidates both copies',18,'#ffba75')
-    label(30,548,'C16   RAM returns 0x00002A05 after the partial store. The last load retires in C18.',18)
+    label(650,513,'C10   L2 hit',18,'#6de5c5')
+    label(950,513,'C12   Byte store invalidates both copies',18,'#ffba75')
+    label(30,548,'C15   RAM returns 0x00002A05 after the partial store. The last load retires in C17.',18)
     Path('waveform.svg').write_text('\n'.join(svg+['</svg>'])+'\n')
