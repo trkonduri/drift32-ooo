@@ -39,7 +39,7 @@ The previous critical path ran from the ROB head through memory selection to mem
 
 ## Read the simulation
 
-![18 cycles from the conflict test](waveform.svg)
+![17 cycles from the conflict test](waveform.svg)
 
 Open [cache.vcd](cache.vcd) in GTKWave for all RTL signals. The chart samples the settled inputs before each rising edge after reset. The 1 ns simulation period is illustrative. Orange marks misses and stores, green marks hits. A miss pulse starts a refill. RAM read pulses appear only when external data is consumed in this test.
 
@@ -61,7 +61,7 @@ Yosys inserts 177 latch-based Nangate CLKGATE_X8 cells for groups of at least ei
 
 ### How the core works
 
-- Fetch reads two 32-bit words. Direct jumps use their encoded targets. Conditional branches use 128 two-bit counters. A 32-entry table indexes indirect targets by XORing two five-bit PC slices. Tags and targets hold word addresses in the 64 KiB memory. A four-entry return stack tracks x1 calls and canonical returns at fetch. A redirect clears the stack. Predictions are checked against full addresses at retirement.
+- Fetch reads two 32-bit words. Direct jumps use their encoded targets. Conditional branches use 128 two-bit counters. The parameterized default 64-entry table indexes indirect targets by XORing PC slices; `-GBTB_BITS=5` restores the 32-entry comparison point. Tags and targets hold word addresses in the 64 KiB memory. A four-entry return stack tracks x1 calls and canonical returns at fetch. A redirect clears the stack. Predictions are checked against full addresses at retirement.
 - Rename maps each destination to a sixteen-entry circular reorder buffer (ROB) slot. The second instruction sees the first instruction's new mapping. Retiring slots can be allocated again on the same edge after old source tags are released. Register x0 always reads zero.
 - The split integer scheduler age-orders all ready non-memory operations and selects the oldest two for the identical ALU pipes. A third scheduler handles the oldest memory operation. Up to three operations can issue when the queues have a backlog. This follows BOOM's age-ordered issue policy without adding a full collapsing issue queue.
 - **Forwarding** occurs at operand selection in [core.sv](core.sv). A source tag selects a completed ROB result before retirement. The returning load tag also wakes consumers and selects the registered LSU result during ROB writeback. Retirement releases matching source tags to use the committed register file.
