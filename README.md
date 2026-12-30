@@ -2,9 +2,11 @@
 
 A 32-bit RISC-V processor in SystemVerilog with RV32I and optional RV32G builds. The default RUSH32 configuration is a five-wide out-of-order core with five integer pipes, one LSU, a 32-entry ROB and parameterized L1/L2 caches. **RUSH32** means *RISC-V Unified Speculative Hardware*. It runs a bare-metal Minesweeper program and Dhrystone, using the [Drift32 baseline](https://github.com/trkonduri/drift32) as the functional reference.
 
-[C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [PPA trend chart](ppa-trends.svg) · [Reports](results.txt)
+[Play Minesweeper in a browser](https://trkonduri.github.io/rush32-ooo/) · [C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [PPA trend chart](ppa-trends.svg) · [Reports](results.txt)
 
 ![Parametric RV32I core with registered memory path](architecture.svg)
+
+The browser game is a dependency-free mirror of [game.c](game.c): a 5×5 board with four fixed hazards, left-click reveal, right-click flag and the same zero-sector flood reveal. The hardware version remains available through `make play`.
 
 ## RV32G build
 

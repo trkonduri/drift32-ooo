@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RUSH32 Minesweeper</title>
+  <style>
+    :root { color-scheme: dark; --ink:#e8f4ff; --muted:#9eb6c9; --panel:#102a43; --cell:#173b5c; --accent:#63e6be; --danger:#ff7f7f; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; color:var(--ink); background:radial-gradient(circle at top,#1b496d,#071522 68%); }
+    main { width:min(620px,100%); text-align:center; }
+    h1 { margin:0; letter-spacing:.08em; font-size:clamp(1.8rem,7vw,3rem); }
+    .subtitle { margin:.3rem 0 1.3rem; color:var(--muted); }
+    .panel { background:color-mix(in srgb,var(--panel) 90%,transparent); border:1px solid #2b5676; border-radius:18px; padding:22px; box-shadow:0 18px 50px #0006; }
+    .status { min-height:2.1em; margin-bottom:14px; color:var(--accent); font-weight:700; }
+    .board { display:grid; grid-template-columns:repeat(5,1fr); gap:7px; width:min(430px,100%); margin:auto; }
+    .cell { aspect-ratio:1; border:1px solid #3a6e91; border-radius:10px; background:var(--cell); color:var(--ink); font-size:clamp(1.4rem,7vw,2.5rem); font-weight:800; cursor:pointer; transition:transform .08s,background .15s; }
+    .cell:hover { transform:translateY(-2px); background:#235779; }
+    .cell:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    .cell.open { background:#d7e8f2; color:#123047; cursor:default; }
+    .cell.flag { background:#704d36; color:#ffd39a; }
+    .cell.mine { background:#7d3042; color:#fff; }
+    .cell.zero { color:#4e8b9e; }
+    .controls { display:flex; gap:10px; justify-content:center; margin:18px 0 10px; }
+    button.action { border:0; border-radius:999px; padding:10px 17px; background:var(--accent); color:#06251e; font-weight:800; cursor:pointer; }
+    button.action:hover { filter:brightness(1.08); }
+    .help { color:var(--muted); font-size:.92rem; margin:.5rem 0 0; }
+    .links { margin-top:16px; font-size:.9rem; }
+    a { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>RUSH32 MINESWEEPER</h1>
+    <p class="subtitle">A browser version of the 5×5 bare-metal demo</p>
+    <section class="panel" aria-label="Minesweeper game">
+      <div id="status" class="status" role="status" aria-live="polite">21 safe sectors remaining</div>
+      <div id="board" class="board"></div>
+      <div class="controls"><button id="reset" class="action" type="button">New game</button></div>
+      <p class="help">Left-click to open a sector. Right-click to flag it. There are four hazards.</p>
+    </section>
+    <p class="links"><a href="https://github.com/trkonduri/rush32-ooo/blob/main/game.c">View the RISC-V C source</a> · <a href="https://github.com/trkonduri/rush32-ooo">View the core repository</a></p>
+  </main>
+  <script>
+    (() => {
+      const hazards = new Set([2, 9, 16, 23]);
+      const board = document.querySelector('#board');
+      const status = document.querySelector('#status');
+      const reset = document.querySelector('#reset');
+      let state, left, ended;
+
+      const near = (a, b) => {
+        const ar = Math.floor(a / 5), ac = a % 5;
+        const br = Math.floor(b / 5), bc = b % 5;
+        return Math.abs(ar - br) <= 1 && Math.abs(ac - bc) <= 1;
+      };
+      const count = i => [...hazards].filter(h => near(i, h)).length;
+      const label = i => String.fromCharCode(97 + i);
+
+      function setStatus(text, tone = 'normal') {
+        status.textContent = text;
+        status.style.color = tone === 'danger' ? 'var(--danger)' : 'var(--accent)';
+      }
+
+      function draw() {
+        board.replaceChildren();
+        state.forEach((value, i) => {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'cell';
+          cell.dataset.index = i;
+          cell.setAttribute('aria-label', `Sector ${label(i)}`);
+          if (value === '!') { cell.textContent = '⚑'; cell.classList.add('flag'); cell.setAttribute('aria-label', `Flagged sector ${label(i)}`); }
+          else if (value === '*') { cell.textContent = '✹'; cell.classList.add('mine'); cell.setAttribute('aria-label', `Hazard at sector ${label(i)}`); }
+          else if (value !== 0) { cell.textContent = value; cell.classList.add('open'); cell.setAttribute('aria-label', `Sector ${label(i)}, ${value} nearby hazards`); }
+          else cell.textContent = label(i);
+          if (value !== 0 && value !== '!') cell.disabled = true;
+          cell.addEventListener('click', () => open(i));
+          cell.addEventListener('contextmenu', event => { event.preventDefault(); flag(i); });
+          board.append(cell);
+        });
+      }
+
+      function revealAll() {
+        state = state.map((value, i) => hazards.has(i) ? '*' : (value === '!' ? '!' : count(i)));
+      }
+
+      function open(i) {
+        if (ended || state[i] !== 0 || state[i] === '!') return;
+        if (hazards.has(i)) {
+          state[i] = '*'; ended = true; revealAll(); draw(); setStatus('SIGNAL LOST — hazard opened', 'danger'); return;
+        }
+        state[i] = String(count(i));
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (let j = 0; j < 25; j++) if (state[j] === '0') {
+            for (let k = 0; k < 25; k++) if (state[k] === 0 && near(j, k)) {
+              state[k] = String(count(k)); left--; changed = true;
+            }
+          }
+        }
+        left--;
+        if (left <= 0) { ended = true; revealAll(); draw(); setStatus('MINESWEEPER CLEAR — RUSH32 wins'); }
+        else { draw(); setStatus(`${left} safe sectors remaining`); }
+      }
+
+      function flag(i) {
+        if (ended || (state[i] !== 0 && state[i] !== '!')) return;
+        state[i] = state[i] === '!' ? 0 : '!'; draw();
+      }
+
+      function newGame() {
+        state = Array(25).fill(0); left = 21; ended = false; setStatus('21 safe sectors remaining'); draw();
+      }
+
+      reset.addEventListener('click', newGame);
+      newGame();
+    })();
+  </script>
+</body>
+</html>
