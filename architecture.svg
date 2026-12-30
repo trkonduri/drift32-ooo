@@ -1,35 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1460" height="830" viewBox="0 0 1460 830" font-family="DejaVu Sans,sans-serif">
-<title>Drift32-OOO architecture and cache hierarchy</title>
+<title>RUSH32-OOO five-wide architecture and cache hierarchy</title>
 <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#42778b"/></marker></defs>
 <rect width="1460" height="830" fill="#f4f8fb"/>
-<text x="42" y="58" font-weight="700" font-size="39" text-anchor="start" fill="#10283e">Drift32-OOO</text>
-<text x="1418" y="54" font-weight="700" font-size="20" text-anchor="end" fill="#076c65">RV32I    /    32-BIT    /    TWO-WIDE</text>
+<text x="42" y="58" font-weight="700" font-size="39" text-anchor="start" fill="#10283e">RUSH32-OOO</text>
+<text x="1418" y="54" font-weight="700" font-size="20" text-anchor="end" fill="#076c65">RV32G    /    32-BIT    /    FIVE-WIDE</text>
 <text x="42" y="104" font-weight="600" font-size="25" text-anchor="start" fill="#10283e">Dispatch in order, issue when ready, commit in order</text>
 <rect x="40" y="242" width="240" height="145" rx="10" fill="white" stroke="#2451a1" stroke-width="2"/>
 <text x="56" y="276" font-weight="700" font-size="22" text-anchor="start" fill="#2451a1">Fetch</text>
-<text x="56" y="309" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">PC and PC + 4</text>
+<text x="56" y="309" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">PC through PC + 16</text>
 <text x="56" y="338" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">128 branch counters</text>
-<text x="56" y="367" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">32 targets + 4 returns</text>
+<text x="56" y="367" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">64 targets + 4 returns</text>
 <rect x="330" y="228" width="304" height="174" rx="10" fill="white" stroke="#076c65" stroke-width="2"/>
 <text x="346" y="262" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Rename + ROB</text>
-<text x="346" y="295" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">8 shared reservation slots</text>
+<text x="346" y="295" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">32 shared ROB slots</text>
 <text x="346" y="324" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">2 sources per instruction</text>
 <text x="346" y="353" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">ROB tags name versions</text>
-<text x="346" y="382" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Slot 1 sees slot 0’s write</text>
+<text x="346" y="382" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Later lanes see older writes</text>
 <rect x="705" y="144" width="275" height="87" rx="10" fill="white" stroke="#076c65" stroke-width="2"/>
-<text x="721" y="178" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Integer 0</text>
-<text x="721" y="211" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Oldest ready even tag</text>
+<text x="721" y="178" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Integer pipes 0–4</text>
+<text x="721" y="211" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Five oldest ready ALU ops</text>
 <rect x="705" y="271" width="275" height="87" rx="10" fill="white" stroke="#076c65" stroke-width="2"/>
-<text x="721" y="305" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Integer 1</text>
-<text x="721" y="338" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Oldest ready odd tag</text>
+<text x="721" y="305" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Wakeup + forwarding</text>
+<text x="721" y="338" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">ROB result tags feed operands</text>
 <rect x="705" y="398" width="275" height="87" rx="10" fill="white" stroke="#076c65" stroke-width="2"/>
 <text x="721" y="432" font-weight="700" font-size="22" text-anchor="start" fill="#076c65">Load / store</text>
 <text x="721" y="465" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Memory tag FIFO</text>
 <rect x="1055" y="227" width="357" height="174" rx="10" fill="white" stroke="#2451a1" stroke-width="2"/>
 <text x="1071" y="261" font-weight="700" font-size="22" text-anchor="start" fill="#2451a1">Commit</text>
-<text x="1071" y="294" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Up to 2 completed instructions</text>
+<text x="1071" y="294" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Up to 5 completed instructions</text>
 <text x="1071" y="323" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">32 architectural registers</text>
-<text x="1071" y="352" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Store in either commit slot</text>
+<text x="1071" y="352" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">One store drains per commit bundle</text>
 <text x="1071" y="381" font-weight="400" font-size="17" text-anchor="start" fill="#10283e">Recover on wrong next PC</text>
 <path d="M280 315H330" fill="none" stroke="#42778b" stroke-width="2.5" marker-end="url(#arr)"/>
 <path d="M634 315H671V187H705" fill="none" stroke="#42778b" stroke-width="2.5" marker-end="url(#arr)"/>
@@ -44,11 +44,11 @@
 <text x="629" y="545" font-weight="600" font-size="17" text-anchor="middle" fill="#2451a1">Redirect, discard younger work and restore committed mappings</text>
 <rect x="45" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="65" y="674" font-size="22" fill="white">Request register</text><text x="65" y="708" font-size="18" fill="#b1eee3">Address + load tag</text>
 <path d="M345 685h48" stroke="#42778b" stroke-width="3" marker-end="url(#arr)"/>
-<rect x="398" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="418" y="674" font-size="22" fill="white">L1 data</text><text x="418" y="708" font-size="18" fill="#b1eee3">16 words • 64 bytes</text>
+<rect x="398" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="418" y="674" font-size="22" fill="white">L1 data</text><text x="418" y="708" font-size="18" fill="#b1eee3">256 words • 1 KiB</text>
 <path d="M698 685h48" stroke="#42778b" stroke-width="3" marker-end="url(#arr)"/>
-<rect x="751" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="771" y="674" font-size="22" fill="white">L2 data</text><text x="771" y="708" font-size="18" fill="#b1eee3">64 words • 256 bytes</text>
+<rect x="751" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="771" y="674" font-size="22" fill="white">L2 data</text><text x="771" y="708" font-size="18" fill="#b1eee3">1,024 words • 4 KiB</text>
 <path d="M1051 685h48" stroke="#42778b" stroke-width="3" marker-end="url(#arr)"/>
-<rect x="1104" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="1124" y="674" font-size="22" fill="white">Backing RAM</text><text x="1124" y="708" font-size="18" fill="#b1eee3">6-cycle refill</text>
+<rect x="1104" y="635" width="300" height="100" rx="12" fill="#113759"/><text x="1124" y="674" font-size="22" fill="white">Backing RAM</text><text x="1124" y="708" font-size="18" fill="#b1eee3">1-cycle refill</text>
 <path d="M945 485V589H195V628" fill="none" stroke="#42778b" stroke-width="2" marker-end="url(#arr)"/>
-<text x="45" y="785" font-size="20" fill="#10283e">Loads probe each level in order. Full stores allocate in both caches. Byte and halfword stores invalidate matching lines.</text>
+<text x="45" y="785" font-size="20" fill="#10283e">Default data path: 1 KiB L1 → 4 KiB L2 → 64 KiB RAM; full stores allocate in both caches.</text>
 </svg>

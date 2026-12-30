@@ -70,11 +70,14 @@ int main(int argc,char **argv) {
     std::string keys=argc>1?argv[1]:"";
     size_t index=0;
     Activity activity;
-    unsigned cycles=0,retired=0,dual=0,redirects=0,full=0,l1=0,l2=0,misses=0;
+    unsigned cycles=0,retired=0,wide=0,redirects=0,full=0,l1=0,l2=0,misses=0;
     auto fetch=[&](uint32_t p){return p<65536 ? ram[p/4] : 0u;};
     for(unsigned step=1;step<=10000000;step++) {
         cpu.ins=fetch(cpu.pc);
         cpu.ins1=fetch(cpu.pc+4);
+        cpu.ins2=fetch(cpu.pc+8);
+        cpu.ins3=fetch(cpu.pc+12);
+        cpu.ins4=fetch(cpu.pc+16);
         cpu.data=0;
         cpu.eval();
         if(cpu.trap) {
@@ -89,7 +92,7 @@ int main(int argc,char **argv) {
             if(region && !finished) return 5;
             if(argc>3 && !activity.save(argv[3])) return 4;
             std::cerr<<retired<<" instructions, "<<cycles<<" cycles, IPC "
-                     <<(cycles ? double(retired)/cycles : 0)<<", dual "<<dual
+                     <<(cycles ? double(retired)/cycles : 0)<<", wide "<<wide
                      <<", redirects "<<redirects<<", ROB full "<<full<<", L1 "<<l1<<", L2 "<<l2<<", misses "<<misses<<"\n";
             return 0;
         }
@@ -109,7 +112,8 @@ int main(int argc,char **argv) {
 #if VM_TRACE
         samples<<step<<" "<<unsigned(cpu.issue)<<" "<<cpu.ipm<<" "<<unsigned(cpu.l1_hit)
                <<" "<<unsigned(cpu.l2_hit)<<" "<<unsigned(cpu.miss)<<" "<<unsigned(cpu.mem_read)
-               <<" "<<cpu.addr<<" "<<unsigned(cpu.we)<<" "<<unsigned(cpu.retire+cpu.retire1)
+               <<" "<<cpu.addr<<" "<<unsigned(cpu.we)<<" "
+               <<unsigned(cpu.retire+cpu.retire1+cpu.retire2+cpu.retire3+cpu.retire4)
                <<" "<<unsigned(cpu.count)<<" "<<cpu.data<<" "<<cpu.wd<<"\n";
 #endif
         if(cpu.we) {
@@ -123,8 +127,9 @@ int main(int argc,char **argv) {
             } else return 6;
         }
         if(trace) {
-            uint32_t ips[]={cpu.ip0,cpu.ip1,cpu.ipm};
-            for(int j=0;j<3;j++) if(cpu.issue&(1<<j))
+            uint32_t ips[]={cpu.ip0,cpu.ip1,cpu.ipm,cpu.ip2,cpu.ip3,cpu.ip4};
+            unsigned masks[]={1,2,4,8,16,32};
+            for(int j=0;j<6;j++) if(cpu.issue&masks[j])
                 std::cerr<<"I "<<step<<" "<<j<<" "<<ips[j]<<"\n";
             if(cpu.we) std::cerr<<"S "<<step<<" "<<addr<<" "<<cpu.wd<<" "<<unsigned(cpu.we)<<"\n";
             if(cpu.mem_read) std::cerr<<"L "<<step<<" "<<addr<<" "<<cpu.data<<"\n";
@@ -132,11 +137,16 @@ int main(int argc,char **argv) {
         // For ROI mode, count instruction slots in order even when a marker
         // shares a bundle. Time and activity cover [start edge, end edge).
         unsigned in_bundle=0;
-        for(unsigned j=0;j<unsigned(cpu.retire)+cpu.retire1;j++) {
-            uint32_t i=j?cpu.wb_ins1:cpu.wb_ins;
-            if(trace) std::cerr<<"R "<<step<<" "<<(j?cpu.wb_pc1:cpu.wb_pc)
-                               <<" "<<unsigned(j?cpu.wb_rd1:cpu.wb_rd)
-                               <<" "<<(j?cpu.wb_val1:cpu.wb_val)<<"\n";
+        std::array<unsigned,5> retires={unsigned(cpu.retire),unsigned(cpu.retire1),
+            unsigned(cpu.retire2),unsigned(cpu.retire3),unsigned(cpu.retire4)};
+        std::array<uint32_t,5> wb_ins={cpu.wb_ins,cpu.wb_ins1,cpu.wb_ins2,cpu.wb_ins3,cpu.wb_ins4};
+        std::array<uint32_t,5> wb_pc={cpu.wb_pc,cpu.wb_pc1,cpu.wb_pc2,cpu.wb_pc3,cpu.wb_pc4};
+        std::array<uint32_t,5> wb_rd={cpu.wb_rd,cpu.wb_rd1,cpu.wb_rd2,cpu.wb_rd3,cpu.wb_rd4};
+        std::array<uint32_t,5> wb_val={cpu.wb_val,cpu.wb_val1,cpu.wb_val2,cpu.wb_val3,cpu.wb_val4};
+        for(unsigned j=0;j<5;j++) if(retires[j]) {
+            uint32_t i=wb_ins[j];
+            if(trace) std::cerr<<"R "<<step<<" "<<wb_pc[j]
+                               <<" "<<wb_rd[j]<<" "<<wb_val[j]<<"\n";
             if(region && i==0x12300013) {
                 if(measuring || finished) return 5;
                 measuring=true;
@@ -147,7 +157,7 @@ int main(int argc,char **argv) {
                 ++retired; ++in_bundle;
             }
         }
-        dual+=in_bundle==2;
+        wide+=in_bundle>=5;
         if(measuring) {
             if(argc>3) activity.sample(cpu);
             cycles++; redirects+=cpu.redirect; full+=cpu.full; l1+=cpu.l1_hit; l2+=cpu.l2_hit; misses+=cpu.miss;

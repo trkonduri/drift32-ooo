@@ -55,4 +55,4 @@ The compiled demo retires 23 instructions in 71 simulated cycles. See [the trace
 | RV32I baseline | 790,571 | 787,558 | 1.004 |
 | Recompiled for RV32G | 753,024 | 780,163 | 0.965 |
 
-The G binary uses hardware integer multiply and divide. It executes 4.75% fewer instructions and takes 0.94% fewer simulated cycles. This integer workload does not exercise floating point. The comparison uses different binaries and assumes no physical clock speed. The checker matched 754,423 G-binary retirements including initialization and validation. The existing RV32I Minefield win also matched all 256,199 retirements on the G build.
+The G binary uses hardware integer multiply and divide. It executes 4.75% fewer instructions and takes 0.94% fewer simulated cycles. This integer workload does not exercise floating point. The comparison uses different binaries and assumes no physical clock speed. The checker matched 754,423 G-binary retirements including initialization and validation. The existing RV32I Minesweeper win also matched all 256,199 retirements on the G build.

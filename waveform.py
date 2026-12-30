@@ -6,13 +6,13 @@ def load(rd,offset):
     return offset<<20 | 2<<12 | rd<<7 | 3
 
 def program():
-    # 128 and 640 share the 512-byte L1 index and have distinct 1 KiB L2 indices.
+    # 128 and 1152 share the 1 KiB L1 index and have distinct 4 KiB L2 indices.
     words=[load(1,128), 0x00708113, 0x02a00193, load(4,128),
-           load(5,640),load(6,128), 0x083000a3, load(7,128),0x00100073]
-    image=bytearray(644)
+           load(5,1152),load(6,128), 0x083000a3, load(7,128),0x00100073]
+    image=bytearray(1156)
     for j,w in enumerate(words): struct.pack_into('<I',image,j*4,w)
     struct.pack_into('<I',image,128,5)
-    struct.pack_into('<I',image,640,9)
+    struct.pack_into('<I',image,1152,9)
     rom=Path('build45/conflict.bin')
     rom.write_bytes(image)
     return rom

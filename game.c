@@ -1,4 +1,4 @@
-// Drift32 Minefield. Lowercase opens a sector, uppercase toggles a marker.
+// RUSH32 Minesweeper. Lowercase opens a sector, uppercase toggles a marker.
 #define TX (*(volatile unsigned *)0x10000)
 #define RX (*(volatile unsigned *)0x10004)
 static unsigned char state[25];
@@ -20,7 +20,7 @@ static void board(void){
     }
 }
 void play(void){
-    say("DRIFT32 MINEFIELD / 4 hazards\n");
+    say("RUSH32 MINESWEEPER / 4 hazards\n");
     int left=21;
     while(left){
         board();
@@ -46,5 +46,5 @@ void play(void){
                 }
         } while(changed);
     }
-    board(); say("MINEFIELD CLEAR\n");
+    board(); say("MINESWEEPER CLEAR\n");
 }

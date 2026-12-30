@@ -73,7 +73,7 @@ build45/rv32g/Vcore: $(CORE_SRCS) sim.cpp
 
 test-g: demo-g game.bin
 	python3 test_g.py
-	SIM=build45/rv32g/Vcore python3 -c "from verify import compare,WIN; print('G build Minefield matched',compare('game.bin',WIN),'retirements')"
+	SIM=build45/rv32g/Vcore python3 -c "from verify import compare,WIN; print('G build Minesweeper matched',compare('game.bin',WIN),'retirements')"
 
 .PHONY: demo-g check-g
 demo-g: build45/rv32g/Vcore

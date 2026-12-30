@@ -50,7 +50,7 @@ PASS FENCE.I self-modification and precise illegal/misaligned traps
 PASS 652 binary32 arithmetic and fused results
 PASS 653 binary64 arithmetic and fused results
 PASS F/D flags, rounding, boxing, conversion, comparisons and all CSR forms
-G build Minefield matched 256199 retirements
+G build Minesweeper matched 256199 retirements
 Dhrystone 2.1, 1000 iterations, final state PASS
 753024 instructions, 780163 cycles, IPC 0.965214, dual 329997, redirects 8026, ROB full 641042, L1 108001, L2 11993, misses 26011
 Matched retirements: 754423

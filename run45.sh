@@ -8,7 +8,7 @@ if [[ ! -s build45/ng.lib ]]; then
 fi
 echo '8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1  build45/ng.lib' | sha256sum -c -
 ./obj_dir/Vcore CJQXabdefghiklmnoprstuvwy game.bin build45/game.tcl >build45/game.log 2>build45/game.txt
-grep -q 'MINEFIELD CLEAR' build45/game.log
+grep -q 'MINESWEEPER CLEAR' build45/game.log
 cp check_sta.py integer.sv cache.sv core.sv synth45.ys abc.constr sta45.tcl build45/
 cd build45
 yosys -s synth45.ys >synth.log 2>&1

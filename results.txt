@@ -1,12 +1,12 @@
 RUSH32-OOO | SystemVerilog simulation | Verilator 5.054
-Current checked-in default (16 ROB entries, 512 B L1, 1 KiB L2, BTB64, one-cycle refill)
-Minefield: 256199 instructions, 156402 cycles, IPC 1.63808, dual 111060, redirects 3728, ROB full 3296, L1 4571, L2 0, misses 32
-Dhrystone ROI: 753024 instructions, 465184 cycles, IPC 1.61877, dual 340989, redirects 5029, ROB full 40152, L1 135990, L2 0, misses 11023
-Dhrystone full run: 754423 instructions, 466057 cycles, IPC 1.61874
+Current checked-in default (five-wide, 32 ROB entries, 1 KiB L1, 4 KiB L2, BTB64, one-cycle refill)
+Minesweeper: 256205 instructions, 96646 cycles, IPC 2.65096, wide 31210, redirects 3927, ROB full 18819, L1 5198, L2 0, misses 32
+Dhrystone ROI: 753024 instructions, 478131 cycles, IPC 1.57493, wide 101992, redirects 5029, ROB full 311970, L1 134989, L2 1000, misses 9023
+Dhrystone full run: 754423 instructions, 478813 cycles, IPC 1.57561
 Matched retirements: 754423
 
 Historical variants (captured before the RUSH32 tuning pass)
-Minefield then Dhrystone in each pair
+Minesweeper then Dhrystone in each pair
 256199 instructions, 162897 cycles, IPC 1.57277, dual 106569, redirects 3745, ROB full 79138, L1 4253, L2 248, misses 32
 790571 instructions, 787558 cycles, IPC 1.00383, dual 342209, redirects 11047, ROB full 644135, L1 113005, L2 19991, misses 21013
 Other configurations from variants.sh
@@ -29,7 +29,7 @@ PASS: refill forwarding with two versions of x1
 PASS: younger PC 8 issued at cycle 3 before PC 4 at 4
 PASS: renaming, wrap, precise faults, redirects, FENCE and MMIO isolation
 PASS: 12 seeded differential streams, 24,000 generated instructions
-Minefield winning replay matched 256199 retirements
+Minesweeper winning replay matched 256205 retirements
 Full Dhrystone including setup and validation
 Matched retirements: 791972
 small

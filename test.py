@@ -18,7 +18,7 @@ def run(keys, outcome):
     assert lines[-1] == outcome, output
     return "".join(lines[-6:-1]).replace(" ", "")
 
-won = run("CJQX" + "".join(k for k in cells if k not in mines), "MINEFIELD CLEAR")
+won = run("CJQX" + "".join(k for k in cells if k not in mines), "MINESWEEPER CLEAR")
 assert won == "".join("!" if k in mines else clue(k) for k in cells)
 assert run("ac", "SIGNAL LOST") == "01*de01hij11mnopqrstuvwxy"
 for k in sorted(mines):
@@ -120,4 +120,4 @@ for seed in range(12):
         program.append(w)
     execute(program)
 print('PASS: 12 seeded differential streams, 24,000 generated instructions')
-print('Minefield winning replay matched',compare('game.bin',WIN),'retirements')
+print('Minesweeper winning replay matched',compare('game.bin',WIN),'retirements')

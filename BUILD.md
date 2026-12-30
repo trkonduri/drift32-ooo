@@ -79,4 +79,4 @@ The simulator fetches at PC and PC+4. In the [captured output](example-output.tx
 
 Mask 15 enables all four byte lanes. The two earlier stores save registers on the stack. The test checked both outputs and matched 24 retirements in 34 cycles. EBREAK stops simulation before retirement. The example fits in two function calls, so its IPC is not a workload benchmark.
 
-The Minefield target combines compilation, assembly and linking into one compiler invocation for start.S and game.c. It then uses the same objcopy step to create game.bin. To inspect its intermediate instructions, substitute game.c for example.c in step 1.
+The Minesweeper target combines compilation, assembly and linking into one compiler invocation for start.S and game.c. It then uses the same objcopy step to create game.bin. To inspect its intermediate instructions, substitute game.c for example.c in step 1.

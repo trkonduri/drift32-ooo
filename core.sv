@@ -1,28 +1,36 @@
-// RUSH32-OOO: RV32I, dual rename/commit, two integer banks and one LSU.
-// The two fetch words are always pc and pc+4. Data reads are combinational.
+// RUSH32-OOO: parameterized-width RV32I/RV32G out-of-order core.
+// The default is five-wide rename/commit with five integer pipes and one LSU.
 // External effects (stores and MMIO reads) are restricted to retirement or head reads.
 module core #(
-  parameter integer ROB_BITS=4, BHT_BITS=7, BTB_BITS=6,
-  parameter integer LEVELS=2, L1_BITS=7, L2_BITS=8, MEM_CYCLES=1
+  parameter integer ROB_BITS=5, BHT_BITS=7, BTB_BITS=6,
+  parameter integer LEVELS=2, L1_BITS=8, L2_BITS=10, MEM_CYCLES=1,
+  parameter integer WIDTH=5
 )(
   input wire clk, reset,
   output logic [31:0] pc,
-  input wire [31:0] ins, ins1,
+  input wire [31:0] ins, ins1, ins2, ins3, ins4,
   output wire [31:0] addr, wd, output wire [3:0] we,
   input wire [31:0] data, output wire mem_read,
-  output wire trap, redirect, retire, retire1,
+  output wire trap, redirect, retire, retire1, retire2, retire3, retire4,
   output wire [31:0] wb_pc, wb_ins, wb_val, wb_pc1, wb_ins1, wb_val1,
-  output wire [4:0] wb_rd, wb_rd1,
-  output wire [2:0] issue,
-  output wire [31:0] ip0, ip1, ipm,
+  output wire [31:0] wb_pc2, wb_ins2, wb_val2, wb_pc3, wb_ins3, wb_val3,
+  output wire [31:0] wb_pc4, wb_ins4, wb_val4,
+  output wire [4:0] wb_rd, wb_rd1, wb_rd2, wb_rd3, wb_rd4,
+  // issue[2] remains the LSU bit for waveform compatibility. Integer pipes
+  // use bits 0,1,3,4,5 respectively.
+  output wire [5:0] issue,
+  output wire [31:0] ip0, ip1, ip2, ip3, ip4, ipm,
   output wire l1_hit, l2_hit, miss, full,
   output logic [ROB_BITS:0] count
 );
-  localparam T=ROB_BITS, N=1<<T;
+  localparam T=ROB_BITS, N=1<<T, W=WIDTH, CW=T+1;
   assign full=count==N[T:0];
   // Circular ROB. Its result slots also hold renamed register versions.
   logic [T-1:0] head, tail;
   wire [T-1:0] h1=head+1'b1, t1=tail+1'b1;
+  wire [T-1:0] h2=head+2, t2=tail+2;
+  wire [T-1:0] h3=head+3, t3=tail+3;
+  wire [T-1:0] h4=head+4, t4=tail+4;
   logic [N-1:0] valid, done, fault, sent;
   logic [N-1:0] store_addr_valid;
   logic [31:0] inst[0:N-1], rpc[0:N-1], value[0:N-1], predicted[0:N-1], actual[0:N-1];
@@ -39,7 +47,7 @@ module core #(
   logic held;
 
   // Serialize extension operations. Fetch stops until the isolated ROB
-  // entry retires, including across a two-beat double store or atomic RMW.
+  // entry retires, including across a double-word store or atomic RMW.
   function automatic is_g(input [31:0] i);
     is_g=0;
 `ifdef RV32G
@@ -76,8 +84,10 @@ module core #(
     is_mem=i[6:0]==3 || i[6:0]==7'h23 || (i[6:0]==7'h0f && !is_g(i));
   endfunction
 
-  // Retirement checks the oldest two results, in program order. If a prediction
-  // fails, all remaining entries are younger. Clearing the RAT restores the RF.
+  // Retirement checks a contiguous ready window in program order. If a
+  // prediction fails, all remaining entries are younger. Clearing the RAT
+  // restores the RF. A store stops the bundle because the external write port
+  // is intentionally single-entry.
   assign wb_pc=rpc[head];
   assign wb_ins=inst[head];
   assign wb_val=value[head];
@@ -86,20 +96,50 @@ module core #(
   assign wb_ins1=inst[h1];
   assign wb_val1=value[h1];
   assign wb_rd1=dst[h1];
+  assign wb_pc2=rpc[h2];
+  assign wb_ins2=inst[h2];
+  assign wb_val2=value[h2];
+  assign wb_rd2=dst[h2];
+  assign wb_pc3=rpc[h3];
+  assign wb_ins3=inst[h3];
+  assign wb_val3=value[h3];
+  assign wb_rd3=dst[h3];
+  assign wb_pc4=rpc[h4];
+  assign wb_ins4=inst[h4];
+  assign wb_val4=value[h4];
+  assign wb_rd4=dst[h4];
   wire first=!reset && valid[head] && done[head];
   assign trap=first && fault[head];
-  // Do not retire a store while a younger load still owns the blocking cache.
-  // This preserves the external store-at-commit contract after independent
-  // loads are allowed to pass an older held store.
-  wire store_wait=load_overlap && first && wb_ins[6:0]==7'h23;
-  assign retire=first && !fault[head] && !store_wait;
-  wire miss0=retire && actual[head]!=predicted[head];
-  // One buffered store may drain in either retiring slot.
-  assign retire1=retire && !miss0 && valid[h1] && done[h1] &&
-                 !fault[h1] && !(load_overlap && wb_ins1[6:0]==7'h23);
-  wire miss1=retire1 && actual[h1]!=predicted[h1];
-  assign redirect=miss0 || miss1;
-  wire [1:0] pops=retire1 ? 2 : retire ? 1 : 0;
+  logic [W-1:0] retire_vec;
+  logic [T:0] pops;
+  logic [31:0] redirect_pc;
+  logic redirect_hit;
+  always_comb begin : retirement_window
+    logic blocked, store_seen;
+    logic [T-1:0] k;
+    retire_vec='0; pops=0; redirect_pc=actual[head]; redirect_hit=0; k='0;
+    blocked=0; store_seen=0;
+    if(first && !fault[head]) begin
+      for(int q=0;q<W;q++) begin
+        k=head+T'(q);
+        if(!blocked && valid[k] && done[k] && !fault[k] &&
+           !(load_overlap && inst[k][6:0]==7'h23) &&
+           !(store_seen && inst[k][6:0]==7'h23)) begin
+          retire_vec[q]=1; pops=pops+1'b1;
+          if(actual[k]!=predicted[k]) begin
+            redirect_pc=actual[k]; redirect_hit=1; blocked=1;
+          end
+          if(inst[k][6:0]==7'h23) store_seen=1;
+        end else blocked=1;
+      end
+    end
+  end
+  assign retire=retire_vec[0];
+  assign retire1=W>1 ? retire_vec[1] : 0;
+  assign retire2=W>2 ? retire_vec[2] : 0;
+  assign retire3=W>3 ? retire_vec[3] : 0;
+  assign retire4=W>4 ? retire_vec[4] : 0;
+  assign redirect=redirect_hit;
   wire run=!reset && !trap && !redirect;
 
   // A tagged indirect target cache, direct JAL targets and bimodal branches.
@@ -137,38 +177,87 @@ module core #(
     if(taken) train=state_in==3 ? 2'd3 : state_in+2'd1;
     else train=state_in==0 ? 2'd0 : state_in-2'd1;
   endfunction
-  wire [31:0] next0=predict(pc,ins), next1=predict(pc+4,ins1);
-  wire [T:0] remaining=count-{{(T-1){1'b0}},pops};
+  wire [31:0] fetch_ins[0:W-1];
+  wire [31:0] fetch_next[0:W-1];
+  assign fetch_ins[0]=ins;
+  assign fetch_next[0]=predict(pc,ins);
+  if (W>1) begin : fetch_lane1
+    assign fetch_ins[1]=ins1;
+    assign fetch_next[1]=predict(pc+4,ins1);
+  end
+  if (W>2) begin : fetch_lane2
+    assign fetch_ins[2]=ins2;
+    assign fetch_next[2]=predict(pc+8,ins2);
+  end
+  if (W>3) begin : fetch_lane3
+    assign fetch_ins[3]=ins3;
+    assign fetch_next[3]=predict(pc+12,ins3);
+  end
+  if (W>4) begin : fetch_lane4
+    assign fetch_ins[4]=ins4;
+    assign fetch_next[4]=predict(pc+16,ins4);
+  end
+  wire [T:0] remaining=count-pops;
   wire serial=valid[head] && is_g(wb_ins);
-  wire push0=run && !serial && (!is_g(ins) || count==0) && remaining<N[T:0];
-  wire push1=push0 && !is_g(ins) && !is_g(ins1) && remaining<N[T:0]-1'b1 && next0==pc+4;
-  // If a pair contains two hints, apply the younger one.
-  wire hint1=push1 && (call_x1(ins1) || ins1==32'h8067);
+  logic [W-1:0] push_vec;
+  logic [T:0] pushes;
+  always_comb begin : dispatch_window
+    push_vec='0; pushes=0;
+    if(run && !serial && remaining<N[T:0] &&
+       (!is_g(fetch_ins[0]) || count==0)) begin
+      push_vec[0]=1; pushes=1;
+      for(int q=1;q<W;q++) begin
+        if(push_vec[q-1] && !is_g(fetch_ins[q-1]) &&
+           fetch_next[q-1]==pc+4*q && !is_g(fetch_ins[q]) &&
+           remaining+CW'(q)<N) begin
+          push_vec[q]=1; pushes=pushes+1'b1;
+        end
+      end
+    end
+  end
+  wire push0=push_vec[0];
+  wire push1=W>1 ? push_vec[1] : 0;
+  wire [31:0] next0=fetch_next[0], next1=W>1 ? fetch_next[1] : pc+4;
+  logic hint_valid, hint_call;
+  logic [31:0] hint_return;
+  always_comb begin
+    hint_valid=0; hint_call=0; hint_return=0;
+    for(int q=0;q<W;q++) if(push_vec[q] &&
+       (call_x1(fetch_ins[q]) || fetch_ins[q]==32'h8067)) begin
+      hint_valid=1;
+      hint_call=call_x1(fetch_ins[q]);
+      hint_return=pc+4*(q+1);
+    end
+  end
   always_ff @(posedge clk) begin
     if(reset || redirect) depth<=0;
-    else if(push0) begin
-      if(call_x1(hint1 ? ins1 : ins)) begin
+    else if(hint_valid) begin
+      if(hint_call) begin
         if(depth<4) depth<=depth+1;
-        ras[0]<=pc+(hint1 ? 8 : 4);
+        ras[0]<=hint_return;
         for(int j=1;j<4;j++) ras[j]<=ras[j-1];
-      end else if((hint1 ? ins1 : ins)==32'h8067 && depth!=0) begin
+      end else if(depth!=0) begin
         depth<=depth-1;
         for(int j=0;j<3;j++) ras[j]<=ras[j+1];
       end
     end
   end
-  wire [1:0] pushes=push1 ? 2 : push0 ? 1 : 0;
 
   // A producer retiring this cycle becomes an RF source on the next edge.
   // In-order commit prevents a younger writer clobbering this version before use.
   function automatic [T:0] release_tag(input [T:0] t);
-    if((retire && t[T-1:0]==head) || (retire1 && t[T-1:0]==h1)) release_tag=0;
-    else release_tag=t;
+    release_tag=t;
+    for(int q=0;q<W;q++)
+      if(retire_vec[q] && t[T-1:0]==head+T'(q)) release_tag=0;
   endfunction
-  function automatic [T:0] rename_src(input [4:0] r, input second);
-    if(r==0) rename_src=0;
-    else if(second && dest(ins)==r) rename_src={1'b1,tail};
-    else rename_src=release_tag(map_tag[r]);
+  function automatic [T:0] rename_src(input [4:0] r, input integer lane);
+    rename_src=0;
+    if(r!=0) begin
+      rename_src=release_tag(map_tag[r]);
+      for(int q=0;q<W;q++)
+        if(q<lane && push_vec[q] && dest(fetch_ins[q])==r)
+          rename_src={1'b1,tail+T'(q)};
+    end
   endfunction
   logic pending;
   logic [T-1:0] load_tag;
@@ -192,16 +281,20 @@ module core #(
   // A draining store owns the external port. A younger store may
   // calculate its address and replace the old buffer at the same edge.
   wire draining=(retire && wb_ins[6:0]==7'h23) ||
-                (retire1 && wb_ins1[6:0]==7'h23);
+                (retire1 && wb_ins1[6:0]==7'h23) ||
+                (retire2 && wb_ins2[6:0]==7'h23) ||
+                (retire3 && wb_ins3[6:0]==7'h23) ||
+                (retire4 && wb_ins4[6:0]==7'h23);
   // Distributed selects over ROB-resident reservation entries. Scan by age,
-  // not numerical tag order. The two identical integer pipes use an
-  // age-ordered select, rather than steering by ROB-tag parity. Parity
-  // steering made two ready ALU operations contend whenever their circular
-  // tags matched, which is an avoidable scheduler bubble. This is the small
-  // version of BOOM's age-ordered issue policy: choose the oldest two ready
-  // operations and leave the memory queue as a separate class.
-  logic [T-1:0] e0,e1,m,mpos;
-  logic v0,v1,vm;
+  // not numerical tag order. The identical integer pipes use an age-ordered
+  // select, rather than steering by ROB-tag parity. Parity steering made
+  // ready ALU operations contend whenever their circular tags matched, which
+  // is an avoidable scheduler bubble. This is the small version of BOOM's
+  // age-ordered issue policy: choose the oldest ready operations and leave
+  // the memory queue as a separate class.
+  logic [T-1:0] e[0:W-1],m,mpos;
+  logic [W-1:0] v;
+  logic vm;
   wire [N-1:0] awake, memory, store;
   for(genvar j=0;j<N;j++) begin : wakeup
     assign awake[j]=ready(src_a[j]) && ready(src_b[j]);
@@ -212,7 +305,14 @@ module core #(
   // always at index zero, independent of the ROB head and integer selectors.
   logic [T-1:0] mq[0:N-1];
   logic [T:0] used;
-  wire enq0=push0 && is_mem(ins), enq1=push1 && is_mem(ins1);
+  logic [W-1:0] enq_vec;
+  logic [T:0] enq_count;
+  always_comb begin
+    enq_vec='0; enq_count=0;
+    for(int q=0;q<W;q++) if(push_vec[q] && is_mem(fetch_ins[q])) begin
+      enq_vec[q]=1; enq_count=enq_count+1'b1;
+    end
+  end
   wire [T:0] kept=used-{{T{1'b0}},issue[2]};
   function automatic [31:0] memory_ea(input [T-1:0] k);
     memory_ea=operand(src_a[k],rs1(inst[k])) +
@@ -264,37 +364,57 @@ module core #(
   always_ff @(posedge clk) begin
     if(reset || redirect) used<=0;
     else begin
-      used<=kept+{{T{1'b0}},enq0}+{{T{1'b0}},enq1};
+      used<=kept+enq_count;
       if(issue[2]) for(int j=0;j<N-1;j++)
         if(j>=mpos) mq[j]<=mq[j+1];
-      if(enq0) mq[kept[T-1:0]]<=tail;
-      if(enq1) mq[kept[T-1:0]+T'(enq0)]<=t1;
-    end
-  end
-  always_comb begin : schedule
-    logic [T-1:0] k;
-    v0=0; v1=0; e0=0; e1=1;
-    for(int age=0; age<N; age++) begin
-      k=head+age[T-1:0];
-      if(valid[k]) begin
-        if(!serial && !memory[k] && !done[k] && awake[k]) begin
-          if(!v0) begin e0=k; v0=1; end
-          else if(!v1) begin e1=k; v1=1; end
+      begin : enqueue_memory
+        int seen;
+        seen=0;
+        for(int q=0;q<W;q++) if(enq_vec[q]) begin
+          mq[kept[T-1:0]+T'(seen)]<=tail+T'(q);
+          seen=seen+1;
         end
       end
     end
   end
-  assign issue[0]=run && v0;
-  assign issue[1]=run && v1;
-  assign ip0=rpc[e0];
-  assign ip1=rpc[e1];
+  always_comb begin : schedule
+    logic [T-1:0] k;
+    v='0;
+    for(int q=0;q<W;q++) e[q]=0;
+    for(int age=0; age<N; age++) begin
+      k=head+age[T-1:0];
+      if(valid[k]) begin
+        if(!serial && !memory[k] && !done[k] && awake[k]) begin
+          for(int q=0;q<W;q++) if(!v[q]) begin
+            e[q]=k; v[q]=1; break;
+          end
+        end
+      end
+    end
+  end
+  assign issue[0]=run && v[0];
+  assign issue[1]=W>1 ? run && v[1] : 0;
+  assign issue[3]=W>2 ? run && v[2] : 0;
+  assign issue[4]=W>3 ? run && v[3] : 0;
+  assign issue[5]=W>4 ? run && v[4] : 0;
+  wire [W-1:0] exec_issue;
+  assign exec_issue[0]=issue[0];
+  if (W>1) assign exec_issue[1]=issue[1];
+  if (W>2) assign exec_issue[2]=issue[3];
+  if (W>3) assign exec_issue[3]=issue[4];
+  if (W>4) assign exec_issue[4]=issue[5];
+  assign ip0=rpc[e[0]];
+  assign ip1=W>1 ? rpc[e[1]] : 0;
+  assign ip2=W>2 ? rpc[e[2]] : 0;
+  assign ip3=W>3 ? rpc[e[3]] : 0;
+  assign ip4=W>4 ? rpc[e[4]] : 0;
   assign ipm=rpc[m];
-  wire [31:0] r0,r1,n0,n1;
-  wire bad0,bad1;
-  int_pipe even_pipe(inst[e0],ip0,operand(src_a[e0],rs1(inst[e0])),
-                     operand(src_b[e0],rs2(inst[e0])),r0,n0,bad0);
-  int_pipe odd_pipe(inst[e1],ip1,operand(src_a[e1],rs1(inst[e1])),
-                    operand(src_b[e1],rs2(inst[e1])),r1,n1,bad1);
+  wire [31:0] exec_r[0:W-1], exec_n[0:W-1];
+  wire [W-1:0] exec_bad;
+  for(genvar p=0;p<W;p++) begin : integer_pipes
+    int_pipe pipe(inst[e[p]],rpc[e[p]],operand(src_a[e[p]],rs1(inst[e[p]])),
+                  operand(src_b[e[p]],rs2(inst[e[p]])),exec_r[p],exec_n[p],exec_bad[p]);
+  end
 
   // LSU. Only the 64 KiB RAM is safe for speculative reads. An input read
   // must be oldest, and a pending store retains the port until retirement.
@@ -373,10 +493,9 @@ module core #(
       if(!redirect && issue[2] && held && load && !store_conflict)
         load_overlap<=1;
       // Write older slot first so a same-bundle WAW commits the younger value.
-      if(retire && wb_rd!=0) rf[wb_rd]<=wb_val;
-      if(retire1 && wb_rd1!=0) rf[wb_rd1]<=wb_val1;
-      for(int s=0;s<2;s++) begin : training
-        if(s==0 ? retire : retire1) begin
+      for(int s=0;s<W;s++) begin : retirement_effects
+        if(retire_vec[s]) begin
+          if(dst[head+s[T-1:0]]!=0) rf[dst[head+s[T-1:0]]]<=value[head+s[T-1:0]];
           if(inst[head+s[T-1:0]][6:0]==7'h63)
             bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]]<=train(bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]],
                      actual[head+s[T-1:0]]!=rpc[head+s[T-1:0]]+4);
@@ -388,17 +507,17 @@ module core #(
         end
       end
       if(redirect) begin
-        pc<=miss0 ? actual[head] : actual[h1];
+        pc<=redirect_pc;
         head<=0; tail<=0; count<=0; valid<=0; pending<=0; store_addr_valid<=0;
         for(int j=0;j<32;j++) map_tag[j]<=0;
       end else begin
-        count<=remaining+{{(T-1){1'b0}},pushes};
+        count<=remaining+pushes;
         head<=head+T'(pops);
         tail<=tail+T'(pushes);
-        if(retire) valid[head]<=0;
-        if(retire1) valid[h1]<=0;
-        if(retire) store_addr_valid[head]<=0;
-        if(retire1) store_addr_valid[h1]<=0;
+        for(int s=0;s<W;s++) if(retire_vec[s]) begin
+          valid[head+T'(s)]<=0;
+          store_addr_valid[head+T'(s)]<=0;
+        end
         for(int j=0;j<32;j++) map_tag[j]<=release_tag(map_tag[j]);
         for(int j=0;j<N;j++) begin
           src_a[j]<=release_tag(src_a[j]);
@@ -409,12 +528,9 @@ module core #(
           done[head]<=1; value[head]<=g_val;
           fault[head]<=g_bad; actual[head]<=wb_pc+4;
         end
-        // Up to two integer results and a pipelined load return per cycle.
-        if(issue[0]) begin
-          done[e0]<=1; value[e0]<=r0; actual[e0]<=n0; fault[e0]<=bad0;
-        end
-        if(issue[1]) begin
-          done[e1]<=1; value[e1]<=r1; actual[e1]<=n1; fault[e1]<=bad1;
+        // Up to WIDTH integer results and a pipelined load return per cycle.
+        for(int s=0;s<W;s++) if(exec_issue[s]) begin
+          done[e[s]]<=1; value[e[s]]<=exec_r[s]; actual[e[s]]<=exec_n[s]; fault[e[s]]<=exec_bad[s];
         end
         if(pending) begin
           done[load_tag]<=1; value[load_tag]<=load_value;
@@ -435,34 +551,25 @@ module core #(
           end
         end
 
-        // Refill retiring slots after clearing old tags. The two
-        // dispatch lanes see the same pre-edge map plus lane 0's new version.
-        if(push0) begin
-          pc<=next0;
-          valid[tail]<=1; sent[tail]<=0; done[tail]<=0; fault[tail]<=0;
-          store_addr_valid[tail]<=0;
-          rpc[tail]<=pc; inst[tail]<=ins; predicted[tail]<=next0;
-          dst[tail]<=dest(ins);
-          src_a[tail]<=rename_src(rs1(ins),0);
-          src_b[tail]<=rename_src(rs2(ins),0);
-          if(dest(ins)!=0) map_tag[dest(ins)]<={1'b1,tail};
-        end
-        if(push1) begin
-          pc<=next1;
-          valid[t1]<=1; sent[t1]<=0; done[t1]<=0; fault[t1]<=0;
-          store_addr_valid[t1]<=0;
-          rpc[t1]<=pc+4; inst[t1]<=ins1; predicted[t1]<=next1;
-          dst[t1]<=dest(ins1);
-          src_a[t1]<=rename_src(rs1(ins1),1);
-          src_b[t1]<=rename_src(rs2(ins1),1);
-          if(dest(ins1)!=0) map_tag[dest(ins1)]<={1'b1,t1};
+        // Refill retiring slots after clearing old tags. Each dispatch lane
+        // sees the prior map plus all older lanes in the same bundle.
+        for(int q=0;q<W;q++) if(push_vec[q]) begin
+          valid[tail+T'(q)]<=1; sent[tail+T'(q)]<=0; done[tail+T'(q)]<=0; fault[tail+T'(q)]<=0;
+          store_addr_valid[tail+T'(q)]<=0;
+          rpc[tail+T'(q)]<=pc+4*q; inst[tail+T'(q)]<=fetch_ins[q]; predicted[tail+T'(q)]<=fetch_next[q];
+          dst[tail+T'(q)]<=dest(fetch_ins[q]);
+          src_a[tail+T'(q)]<=rename_src(rs1(fetch_ins[q]),q);
+          src_b[tail+T'(q)]<=rename_src(rs2(fetch_ins[q]),q);
+          if(dest(fetch_ins[q])!=0) map_tag[dest(fetch_ins[q])]<={1'b1,tail+T'(q)};
+          pc<=fetch_next[q];
         end
       end
     end
   end
 
 `ifndef SYNTHESIS
-  initial assert(ROB_BITS>=2 && ROB_BITS<=4 && BHT_BITS>=2 && BHT_BITS<=10 &&
+  initial assert(ROB_BITS>=2 && ROB_BITS<=6 && WIDTH>=1 && WIDTH<=5 &&
+                 BHT_BITS>=2 && BHT_BITS<=10 &&
                  BTB_BITS>=2 && BTB_BITS<=10);
   always @(posedge clk) if(!reset) begin
     assert(count==$countones(valid) && count<=N[T:0]);
