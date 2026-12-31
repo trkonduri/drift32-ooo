@@ -153,6 +153,11 @@ The indirect-target buffer is independently parameterized as `BTB_BITS`. A 64-en
 
 ## RV32I 45 nm pre-layout estimates
 
+The table below is retained as a **pre-fix, input-only proxy** so earlier
+published numbers remain reproducible. It is not a valid gated-versus-ungated
+power comparison: the old script propagated only 96 top-level inputs and did
+not annotate the internally generated `GCK` nets.
+
 | Default cache system | Highest passing MHz | Cell area, mm² | Dhrystone mW/GHz | Minesweeper mW/GHz |
 |---|---:|---:|---:|---:|
 | Ungated | 287 | 0.10353 | 228.39 | 234.14 |
@@ -160,7 +165,20 @@ The indirect-target buffer is independently parameterized as `BTB_BITS`. A 64-en
 
 Yosys and ABC mapped the CPU and both flip-flop caches. OpenSTA used Nangate45 typical at 1.1 V and 25 °C, 200 ps I/O delays, 50 ps transitions, 100 ps setup uncertainty and 5 fF loads. The gated design passed at 302 MHz with 0.455 ps setup margin and missed at 303 MHz. The previous core met 274 MHz. The 32 reported unconstrained data endpoints are constant-zero x0 inputs, checked by [check_sta.py](check_sta.py).
 
-At 270 MHz the gated estimate was 79.06 mW for Dhrystone and 92.07 mW for Minesweeper. Divide by 0.270 GHz for the normalized figures. The gated estimates exceed the ungated estimates. OpenSTA propagated simulated input activity on 96 bits without internal gated-clock waveforms. This comparison does not establish a power saving. Routing, clock-tree synthesis, SRAM macros and backing RAM are excluded. Treat the clock limit as a model result with little margin. The larger five-wide/4 KiB-L2 default needs a fresh synthesis; its area and Fmax are intentionally marked pending.
+The power flow is now corrected. `make ppa45` synthesizes both `mapped.v` and
+`mapped-ungated.v`, runs each workload through a trace-enabled gate-level
+netlist, and passes the resulting VCD to OpenSTA with `read_vcd`. The VCD
+contains the generated clock-gate signals, so a stopped `GCK` no longer gets
+the parent clock's activity propagated through it. `report_activity_annotation`
+is emitted in every STA log to make missing internal activity visible. The
+input-only `activity.tcl` remains only as a manual fallback in `sta45.tcl`.
+
+The old 270 MHz values (79.06 mW Dhrystone and 92.07 mW Minesweeper for the
+gated build) must therefore not be used to claim that gating increases power;
+they were produced before internal clock activity was available. A fresh
+45 nm run is required to populate the corrected mW/GHz values. Routing,
+clock-tree synthesis, SRAM macros and backing RAM remain excluded, and the
+clock limit is still a pre-layout model with little margin.
 
 ## Design inspiration
 

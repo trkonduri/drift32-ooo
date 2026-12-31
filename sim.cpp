@@ -49,7 +49,8 @@ int main(int argc,char **argv) {
 #if VM_TRACE
     cpu.trace(&waves,99);
     waves.set_time_resolution("1ps");
-    waves.open("cache.vcd");
+    const char *wave_path=std::getenv("VCD_OUT");
+    waves.open(wave_path && *wave_path ? wave_path : "cache.vcd");
     std::ofstream samples("build45/samples.txt");
 #endif
     auto tick=[&] {

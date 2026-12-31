@@ -1,5 +1,9 @@
 read_liberty ng.lib
-read_verilog mapped.v
+set netlist mapped.v
+if {[info exists ::env(NETLIST)]} {
+  set netlist $::env(NETLIST)
+}
+read_verilog $netlist
 link_design core
 create_clock -name cpu -period [expr {1000.0/$::env(MHZ)}] [get_ports clk]
 set io [get_ports {reset ins[*] ins1[*] data[*]}]
@@ -16,7 +20,24 @@ report_checks -digits 5 -fields {slew capacitance}
 report_worst_slack -digits 6
 report_checks -path_delay min -format end -digits 6
 report_check_types -max_transition -all_violators
+# Prefer activity from a gate-level VCD. The old input-only activity file is
+# retained as a fallback for users running this script by hand. In particular,
+# read_vcd is what lets OpenSTA see that a generated GCK net is quiet while its
+# parent CK still toggles; input-port propagation alone cannot model that.
+if {[info exists ::env(ACTIVITY_VCD)] && [file exists $::env(ACTIVITY_VCD)]} {
+  set vcd_scope core
+  if {[info exists ::env(VCD_SCOPE)]} {
+    set vcd_scope $::env(VCD_SCOPE)
+  }
+  puts "reading power activity VCD $::env(ACTIVITY_VCD) (scope $vcd_scope)"
+  read_vcd -scope $vcd_scope $::env(ACTIVITY_VCD)
+} else {
+  puts "warning: ACTIVITY_VCD is not set; using input-port activity.tcl fallback"
+  source activity.tcl
+}
 set_power_activity -input_ports [get_ports reset] -activity 0 -duty 0
-source activity.tcl
+if {[llength [info commands report_activity_annotation]]} {
+  report_activity_annotation -report_annotated -report_unannotated
+}
 report_power -digits 6
 exit

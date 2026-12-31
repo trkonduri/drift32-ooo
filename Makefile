@@ -48,7 +48,7 @@ waveform:
 
 # synth45.ys emits gated.v just after ICG insertion, before cell mapping.
 gated-test: obj_dir/Vcore
-	$(VERILATOR) --cc --exe --build -Wno-UNOPTFLAT --Mdir build45/gate -j 4 --top-module core build45/gated.v icg_model.sv $(CURDIR)/sim.cpp
+	$(VERILATOR) --cc --exe --build -Wno-UNOPTFLAT --trace-vcd --trace-structs --Mdir build45/gate -j 4 --top-module core build45/gated.v icg_model.sv $(CURDIR)/sim.cpp
 	python3 gate_check.py
 
 .PHONY: clock-wave variants

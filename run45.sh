@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Run with make ppa45. Inputs: reproducible RTL simulations for both workloads.
+#
+# Power is intentionally measured from gate-level VCDs for both variants. The
+# previous flow only propagated 96 top-level input activities, which made a
+# gated clock look as if it still toggled and could report more power for the
+# gated design than for the ungated one.
 set -euo pipefail
+ROOT=$(cd -- "$(dirname -- "$0")" && pwd)
+cd "$ROOT"
 mkdir -p build45
 if [[ ! -s build45/ng.lib ]]; then
   curl -fLsS --retry 2 https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/master/flow/platforms/nangate45/lib/NangateOpenCellLibrary_typical.lib -o build45/ng.tmp
@@ -9,26 +16,70 @@ fi
 echo '8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1  build45/ng.lib' | sha256sum -c -
 ./obj_dir/Vcore CJQXabdefghiklmnoprstuvwy game.bin build45/game.tcl >build45/game.log 2>build45/game.txt
 grep -q 'MINESWEEPER CLEAR' build45/game.log
-cp check_sta.py integer.sv cache.sv core.sv synth45.ys abc.constr sta45.tcl build45/
+cp check_sta.py integer.sv cache.sv core.sv synth45.ys synth45_ungated.ys abc.constr sta45.tcl build45/
 cd build45
-yosys -s synth45.ys >synth.log 2>&1
-grep -E 'Number of cells|Chip area|sequential elements' synth.log | tail -3
-for workload in dhry game; do
-  if [[ $workload == game ]]; then
-    cp game.tcl activity.tcl
-    cat game.txt
+YOSYS_BIN=${YOSYS:-yosys}
+STA_BIN=${STA:-sta}
+VERILATOR_BIN=${VERILATOR:-verilator-cli}
+
+"$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1
+"$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1
+grep -E 'Number of cells|Chip area|sequential elements' synth-gated.log | tail -3
+grep -E 'Number of cells|Chip area|sequential elements' synth-ungated.log | tail -3
+
+# The simulator uses the post-clock-gate RTL netlist (gated.v/ungated.v), while
+# STA uses the corresponding standard-cell mapped netlist. Yosys preserves the
+# gate-generated signal names, so read_vcd can annotate the mapped design,
+# including the GCK nets. This avoids pretending that a pre-mapping RTL VCD is
+# a top-level-only measurement.
+"$VERILATOR_BIN" --cc --exe --build -Wno-UNOPTFLAT --trace-vcd --trace-structs \
+  --Mdir gate-vcd -j 4 --top-module core gated.v ../icg_model.sv ../sim.cpp >verilator-gated.log 2>&1
+"$VERILATOR_BIN" --cc --exe --build --trace-vcd --trace-structs \
+  --Mdir ungated-vcd -j 4 --top-module core ungated.v ../sim.cpp >verilator-ungated.log 2>&1
+
+run_vcd() {
+  local name=$1 exe=$2 rom=$3 keys=$4
+  VCD_OUT="$PWD/$name.vcd" "$exe" "$keys" "$rom" /dev/null --region \
+    >"$name.stdout" 2>"$name.stderr"
+}
+
+# Minesweeper is a fixed replay. Dhrystone uses its ROI markers so the VCD
+# covers the same 1,000-iteration region used by the reported IPC/activity.
+VCD_OUT="$PWD/gated-game.vcd" gate-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
+  >gated-game.stdout 2>gated-game.stderr
+VCD_OUT="$PWD/ungated-game.vcd" ungated-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
+  >ungated-game.stdout 2>ungated-game.stderr
+grep -q 'MINESWEEPER CLEAR' gated-game.stdout
+grep -q 'MINESWEEPER CLEAR' ungated-game.stdout
+run_vcd gated-dhry gate-vcd/Vcore dhry-g/dhry.bin ""
+run_vcd ungated-dhry ungated-vcd/Vcore dhry-g/dhry.bin ""
+test "$(cat gated-dhry.stdout)" = P
+test "$(cat ungated-dhry.stdout)" = P
+
+for design in gated ungated; do
+  if [[ $design == gated ]]; then
+    netlist=mapped.v
   else
-    cp dhry/activity.tcl activity.tcl
-    cat dhry/result.txt
+    netlist=mapped-ungated.v
   fi
-  test "$(wc -l < activity.tcl)" = 96
-  for MHZ in 270 302 303; do
-    export MHZ
-    log="$workload-$MHZ.log"
-    sta -no_init -exit sta45.tcl >"$log" 2>&1
-    if grep -E "^Error|^Warning" "$log" | grep -v "^Warning: There are 32 unconstrained endpoints.$"; then exit 1; fi
-    if grep -q "unconstrained endpoints" "$log"; then python3 check_sta.py "$log"; fi
-    echo "$workload at $MHZ MHz"
-    grep -E '^worst slack|^Total ' "$log"
+  for workload in dhry game; do
+    if [[ $workload == game ]]; then
+      cp game.tcl activity.tcl
+      cat game.txt
+    else
+      cp dhry/activity.tcl activity.tcl
+      cat dhry/result.txt
+    fi
+    test "$(wc -l < activity.tcl)" = 96
+    vcd="$design-$workload.vcd"
+    for MHZ in 270 302 303; do
+      export MHZ NETLIST=$netlist ACTIVITY_VCD=$vcd VCD_SCOPE=core
+      log="$design-$workload-$MHZ.log"
+      "$STA_BIN" -no_init -exit sta45.tcl >"$log" 2>&1
+      if grep -E "^Error|^Warning" "$log" | grep -v "^Warning: There are 32 unconstrained endpoints.$"; then exit 1; fi
+      if grep -q "unconstrained endpoints" "$log"; then python3 check_sta.py "$log"; fi
+      echo "$design $workload at $MHZ MHz"
+      grep -E '^worst slack|^Total ' "$log"
+    done
   done
 done
