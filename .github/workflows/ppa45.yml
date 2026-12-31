@@ -15,9 +15,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y yosys build-essential cmake git tcl-dev swig bison flex \
-            libeigen3-dev libboost-all-dev libreadline-dev zlib1g-dev libgtest-dev
+            libeigen3-dev libboost-all-dev libreadline-dev zlib1g-dev libgtest-dev \
+            wget automake autotools-dev
+          cd "$RUNNER_TEMP"
+          wget -q https://github.com/davidkebo/cudd/releases/download/v3.0.0/cudd-3.0.0.tar.gz
+          tar -xf cudd-3.0.0.tar.gz
+          cd cudd-3.0.0
+          ./configure --prefix="$RUNNER_TEMP/cudd-install"
+          make -j2
+          make install
           git clone --depth 1 https://github.com/The-OpenROAD-Project/OpenSTA.git "$RUNNER_TEMP/OpenSTA"
-          cmake -S "$RUNNER_TEMP/OpenSTA" -B "$RUNNER_TEMP/OpenSTA/build" -DCMAKE_BUILD_TYPE=Release
+          cmake -S "$RUNNER_TEMP/OpenSTA" -B "$RUNNER_TEMP/OpenSTA/build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCUDD_DIR="$RUNNER_TEMP/cudd-install" \
+            -DFLEX_INCLUDE_DIR=/usr/include
           cmake --build "$RUNNER_TEMP/OpenSTA/build" --parallel 2
 
       - name: Install simulator and compiler packages
