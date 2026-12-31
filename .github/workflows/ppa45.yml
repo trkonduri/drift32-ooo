@@ -1,0 +1,35 @@
+name: 45nm PPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ppa45:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install synthesis and STA tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys opensta
+
+      - name: Install simulator and compiler packages
+        run: python3 -m pip install --disable-pip-version-check ziglang==0.13.0 verilator==5.54.0
+
+      - name: Run corrected gated and ungated 45nm flow
+        run: make ppa45
+
+      - name: Save PPA reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ppa45-reports
+          path: |
+            build45/*.log
+            build45/*.txt
+            build45/*.vcd
+            build45/*.v
+          if-no-files-found: warn
