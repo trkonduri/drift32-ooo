@@ -26,9 +26,9 @@ if ! grep -q 'MINESWEEPER CLEAR' build45/game.log; then
 fi
 cp check_sta.py integer.sv cache.sv core.sv synth45.ys synth45_ungated.ys abc.constr sta45.tcl build45/
 cd build45
-YOSYS_BIN=\${YOSYS:-yosys}
-STA_BIN=\${STA:-sta}
-VERILATOR_BIN=\${VERILATOR:-verilator-cli}
+YOSYS_BIN=${YOSYS:-yosys}
+STA_BIN=${STA:-sta}
+VERILATOR_BIN=${VERILATOR:-verilator-cli}
 
 if ! command -v "$YOSYS_BIN" >/dev/null; then
   echo "missing Yosys executable: $YOSYS_BIN"
