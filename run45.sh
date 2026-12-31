@@ -14,13 +14,21 @@ if [[ ! -s build45/ng.lib ]]; then
   mv build45/ng.tmp build45/ng.lib
 fi
 echo '8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1  build45/ng.lib' | sha256sum -c -
-./obj_dir/Vcore CJQXabdefghiklmnoprstuvwy game.bin build45/game.tcl >build45/game.log 2>build45/game.txt
-grep -q 'MINESWEEPER CLEAR' build45/game.log
+if ! ./obj_dir/Vcore CJQXabdefghiklmnoprstuvwy game.bin build45/game.tcl >build45/game.log 2>build45/game.txt; then
+  echo 'baseline Minesweeper replay failed'
+  cat build45/game.log build45/game.txt
+  exit 1
+fi
+if ! grep -q 'MINESWEEPER CLEAR' build45/game.log; then
+  echo 'baseline Minesweeper replay did not clear'
+  cat build45/game.log build45/game.txt
+  exit 1
+fi
 cp check_sta.py integer.sv cache.sv core.sv synth45.ys synth45_ungated.ys abc.constr sta45.tcl build45/
 cd build45
-YOSYS_BIN=${YOSYS:-yosys}
-STA_BIN=${STA:-sta}
-VERILATOR_BIN=${VERILATOR:-verilator-cli}
+YOSYS_BIN=\${YOSYS:-yosys}
+STA_BIN=\${STA:-sta}
+VERILATOR_BIN=\${VERILATOR:-verilator-cli}
 
 "$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1
 "$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1
@@ -39,18 +47,38 @@ grep -E 'Number of cells|Chip area|sequential elements' synth-ungated.log | tail
 
 run_vcd() {
   local name=$1 exe=$2 rom=$3 keys=$4
-  VCD_OUT="$PWD/$name.vcd" "$exe" "$keys" "$rom" /dev/null --region \
-    >"$name.stdout" 2>"$name.stderr"
+  if ! VCD_OUT="$PWD/$name.vcd" "$exe" "$keys" "$rom" /dev/null --region \
+    >"$name.stdout" 2>"$name.stderr"; then
+    echo "$name VCD replay failed"
+    cat "$name.stdout" "$name.stderr"
+    return 1
+  fi
 }
 
 # Minesweeper is a fixed replay. Dhrystone uses its ROI markers so the VCD
 # covers the same 1,000-iteration region used by the reported IPC/activity.
-VCD_OUT="$PWD/gated-game.vcd" gate-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
-  >gated-game.stdout 2>gated-game.stderr
-VCD_OUT="$PWD/ungated-game.vcd" ungated-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
-  >ungated-game.stdout 2>ungated-game.stderr
-grep -q 'MINESWEEPER CLEAR' gated-game.stdout
-grep -q 'MINESWEEPER CLEAR' ungated-game.stdout
+if ! VCD_OUT="$PWD/gated-game.vcd" gate-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
+  >gated-game.stdout 2>gated-game.stderr; then
+  echo 'gated Minesweeper replay failed'
+  cat gated-game.stdout gated-game.stderr
+  exit 1
+fi
+if ! VCD_OUT="$PWD/ungated-game.vcd" ungated-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
+  >ungated-game.stdout 2>ungated-game.stderr; then
+  echo 'ungated Minesweeper replay failed'
+  cat ungated-game.stdout ungated-game.stderr
+  exit 1
+fi
+if ! grep -q 'MINESWEEPER CLEAR' gated-game.stdout; then
+  echo 'gated Minesweeper replay did not clear'
+  cat gated-game.stdout gated-game.stderr
+  exit 1
+fi
+if ! grep -q 'MINESWEEPER CLEAR' ungated-game.stdout; then
+  echo 'ungated Minesweeper replay did not clear'
+  cat ungated-game.stdout ungated-game.stderr
+  exit 1
+fi
 run_vcd gated-dhry gate-vcd/Vcore dhry-g/dhry.bin ""
 run_vcd ungated-dhry ungated-vcd/Vcore dhry-g/dhry.bin ""
 test "$(cat gated-dhry.stdout)" = P
