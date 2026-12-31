@@ -27,6 +27,7 @@ jobs:
           git clone --depth 1 https://github.com/The-OpenROAD-Project/OpenSTA.git "$RUNNER_TEMP/OpenSTA"
           cmake -S "$RUNNER_TEMP/OpenSTA" -B "$RUNNER_TEMP/OpenSTA/build" \
             -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTS=OFF \
             -DCUDD_DIR="$RUNNER_TEMP/cudd-install" \
             -DFLEX_INCLUDE_DIR=/usr/include
           cmake --build "$RUNNER_TEMP/OpenSTA/build" --parallel 2
@@ -48,5 +49,7 @@ jobs:
             build45/*.log
             build45/*.txt
             build45/*.vcd
+            build45/*.stdout
+            build45/*.stderr
             build45/*.v
           if-no-files-found: warn
