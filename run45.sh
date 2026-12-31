@@ -30,8 +30,20 @@ YOSYS_BIN=\${YOSYS:-yosys}
 STA_BIN=\${STA:-sta}
 VERILATOR_BIN=\${VERILATOR:-verilator-cli}
 
-"$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1
-"$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1
+if ! command -v "$YOSYS_BIN" >/dev/null; then
+  echo "missing Yosys executable: $YOSYS_BIN"
+  exit 127
+fi
+if ! "$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1; then
+  echo 'gated Yosys synthesis failed'
+  cat synth-gated.log
+  exit 1
+fi
+if ! "$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1; then
+  echo 'ungated Yosys synthesis failed'
+  cat synth-ungated.log
+  exit 1
+fi
 grep -E 'Number of cells|Chip area|sequential elements' synth-gated.log | tail -3
 grep -E 'Number of cells|Chip area|sequential elements' synth-ungated.log | tail -3
 
@@ -40,10 +52,22 @@ grep -E 'Number of cells|Chip area|sequential elements' synth-ungated.log | tail
 # gate-generated signal names, so read_vcd can annotate the mapped design,
 # including the GCK nets. This avoids pretending that a pre-mapping RTL VCD is
 # a top-level-only measurement.
-"$VERILATOR_BIN" --cc --exe --build -Wno-UNOPTFLAT --trace-vcd --trace-structs \
-  --Mdir gate-vcd -j 4 --top-module core gated.v ../icg_model.sv ../sim.cpp >verilator-gated.log 2>&1
-"$VERILATOR_BIN" --cc --exe --build --trace-vcd --trace-structs \
-  --Mdir ungated-vcd -j 4 --top-module core ungated.v ../sim.cpp >verilator-ungated.log 2>&1
+if ! command -v "$VERILATOR_BIN" >/dev/null; then
+  echo "missing Verilator executable: $VERILATOR_BIN"
+  exit 127
+fi
+if ! "$VERILATOR_BIN" --cc --exe --build -Wno-UNOPTFLAT --trace-vcd --trace-structs \
+  --Mdir gate-vcd -j 4 --top-module core gated.v ../icg_model.sv ../sim.cpp >verilator-gated.log 2>&1; then
+  echo 'gated Verilator build failed'
+  cat verilator-gated.log
+  exit 1
+fi
+if ! "$VERILATOR_BIN" --cc --exe --build --trace-vcd --trace-structs \
+  --Mdir ungated-vcd -j 4 --top-module core ungated.v ../sim.cpp >verilator-ungated.log 2>&1; then
+  echo 'ungated Verilator build failed'
+  cat verilator-ungated.log
+  exit 1
+fi
 
 run_vcd() {
   local name=$1 exe=$2 rom=$3 keys=$4
