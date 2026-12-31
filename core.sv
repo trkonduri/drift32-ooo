@@ -128,7 +128,7 @@ module core #(
   logic redirect_hit;
   always_comb begin : retirement_window
     logic blocked, store_seen;
-    logic [T-1:0] k;
+    logic [T-1:0] k; logic aok,bok; logic [W-1:0] free_one;
     retire_vec='0; pops=0; redirect_pc=actual[head]; redirect_hit=0; k='0;
     blocked=0; store_seen=0;
     if(first && !fault[head]) begin
@@ -417,13 +417,13 @@ module core #(
     end
   end
   always_comb begin : schedule
-    logic [T-1:0] k;
-    logic aok,bok,picked;
+    logic [T-1:0] k; logic aok,bok; logic [W-1:0] free_one;
+    
     v='0;
     aok=0; bok=0;
     for(int q=0;q<W;q++) e[q]=0;
     for(int age=0; age<N; age++) begin
-      k=head+age[T-1:0];
+      k=head+age[T-1:0]; free_one=(~v)&(v+1'b1);
       if(valid[k]) begin
         aok=ready(src_a[k]); bok=ready(src_b[k]);
         // Allow a younger ALU in the same issue bundle to consume the
@@ -435,8 +435,8 @@ module core #(
           if(q<BYPASS_DEPTH && src_b[k][T] && e[q]==src_b[k][T-1:0]) bok=1;
         end
         if(!serial && !memory[k] && !done[k] && aok && bok) begin
-          for(int q=0;q<W;q++) if(!v[q] && !picked) begin
-            e[q]=k; v[q]=1; picked=1;
+          for(int q=0;q<W;q++) if(free_one[q]) begin
+            e[q]=k; v[q]=1;
           end
         end
       end
