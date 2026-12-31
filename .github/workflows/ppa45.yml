@@ -14,13 +14,19 @@ jobs:
       - name: Install synthesis and STA tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y yosys opensta
+          sudo apt-get install -y yosys build-essential cmake git tcl-dev swig bison flex \
+            libeigen3-dev libboost-all-dev libreadline-dev zlib1g-dev
+          git clone --depth 1 https://github.com/The-OpenROAD-Project/OpenSTA.git "$RUNNER_TEMP/OpenSTA"
+          cmake -S "$RUNNER_TEMP/OpenSTA" -B "$RUNNER_TEMP/OpenSTA/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/OpenSTA/build" --parallel 2
 
       - name: Install simulator and compiler packages
         run: python3 -m pip install --disable-pip-version-check ziglang==0.13.0 verilator==5.54.0
 
       - name: Run corrected gated and ungated 45nm flow
-        run: make ppa45
+        run: |
+          export STA="$RUNNER_TEMP/OpenSTA/build/sta"
+          make ppa45
 
       - name: Save PPA reports
         if: always()
