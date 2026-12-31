@@ -7,7 +7,7 @@ import sys
 
 root = Path(__file__).resolve().parent
 g = '--rv32g' in sys.argv
-build = root/'build45'/('dhry-g' if g else 'dhry')
+build_name = os.environ.get('DHRY_BUILD', 'dhry-g' if g else 'dhry'); iters = int(os.environ.get('DHRY_ITERS', '1000')); build = root/'build45'/build_name
 cpu = 'generic_rv32+m+a+f+d+zicsr+zifencei' if g else 'generic_rv32'
 sim = Path(os.environ.get('SIM', str(root/('build45/rv32g/Vcore' if g else 'obj_dir/Vcore'))))
 if not sim.is_absolute():
@@ -72,13 +72,13 @@ int strcmp(const char *a, const char *b) {
 zig=[sys.executable,'-m','ziglang']
 run(*zig,'cc','-target','riscv32-freestanding','-mcpu='+cpu,'-std=gnu89',
     '-Wno-deprecated-non-prototype','-O2','-fno-builtin','-nostdlib','-DTIME',
-    '-DDHRY_ITERS=1000','-T'+str(root/'link.ld'),root/'start.S','dhry_1.c','dhry_2.c',
+    '-DDHRY_ITERS='+str(iters),'-T'+str(root/'link.ld'),root/'start.S','dhry_1.c','dhry_2.c',
     'strings.c','-o','dhry.elf')
 run(*zig,'objcopy','-O','binary','dhry.elf','dhry.bin')
 r=sp.run([sim,'','dhry.bin','activity.tcl','--region'],
          cwd=build,check=True,capture_output=True,text=True)
 if r.stdout!='P':
     sys.exit('Dhrystone validation failed')
-print('Dhrystone 2.1, 1000 iterations, final state PASS')
+print('Dhrystone 2.1, '+str(iters)+' iterations, final state PASS')
 print(r.stderr.strip())
 (build/'result.txt').write_text(r.stderr)
