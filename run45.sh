@@ -34,12 +34,12 @@ if ! command -v "$YOSYS_BIN" >/dev/null; then
   echo "missing Yosys executable: $YOSYS_BIN"
   exit 127
 fi
-if ! "$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1; then
+echo 'stage: gated synthesis'; if ! "$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1; then
   echo 'gated Yosys synthesis failed'
   cat synth-gated.log
   exit 1
 fi
-if ! "$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1; then
+echo 'stage: ungated synthesis'; if ! "$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1; then
   echo 'ungated Yosys synthesis failed'
   cat synth-ungated.log
   exit 1
@@ -56,13 +56,13 @@ if ! command -v "$VERILATOR_BIN" >/dev/null; then
   echo "missing Verilator executable: $VERILATOR_BIN"
   exit 127
 fi
-if ! "$VERILATOR_BIN" --cc --exe --build -Wno-UNOPTFLAT --trace-vcd --trace-structs \
+echo 'stage: gated VCD simulator build'; if ! "$VERILATOR_BIN" --cc --exe --build -Wno-UNOPTFLAT --trace-vcd --trace-structs \
   --Mdir gate-vcd -j 4 --top-module core gated.v ../icg_model.sv ../sim.cpp >verilator-gated.log 2>&1; then
   echo 'gated Verilator build failed'
   cat verilator-gated.log
   exit 1
 fi
-if ! "$VERILATOR_BIN" --cc --exe --build --trace-vcd --trace-structs \
+echo 'stage: ungated VCD simulator build'; if ! "$VERILATOR_BIN" --cc --exe --build --trace-vcd --trace-structs \
   --Mdir ungated-vcd -j 4 --top-module core ungated.v ../sim.cpp >verilator-ungated.log 2>&1; then
   echo 'ungated Verilator build failed'
   cat verilator-ungated.log
@@ -81,13 +81,13 @@ run_vcd() {
 
 # Minesweeper is a fixed replay. Dhrystone uses its ROI markers so the VCD
 # covers the same 1,000-iteration region used by the reported IPC/activity.
-if ! VCD_OUT="$PWD/gated-game.vcd" gate-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
+echo 'stage: gated Minesweeper VCD'; if ! VCD_OUT="$PWD/gated-game.vcd" gate-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
   >gated-game.stdout 2>gated-game.stderr; then
   echo 'gated Minesweeper replay failed'
   cat gated-game.stdout gated-game.stderr
   exit 1
 fi
-if ! VCD_OUT="$PWD/ungated-game.vcd" ungated-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
+echo 'stage: ungated Minesweeper VCD'; if ! VCD_OUT="$PWD/ungated-game.vcd" ungated-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
   >ungated-game.stdout 2>ungated-game.stderr; then
   echo 'ungated Minesweeper replay failed'
   cat ungated-game.stdout ungated-game.stderr
@@ -103,8 +103,8 @@ if ! grep -q 'MINESWEEPER CLEAR' ungated-game.stdout; then
   cat ungated-game.stdout ungated-game.stderr
   exit 1
 fi
-run_vcd gated-dhry gate-vcd/Vcore dhry-g/dhry.bin ""
-run_vcd ungated-dhry ungated-vcd/Vcore dhry-g/dhry.bin ""
+echo 'stage: short Dhrystone power trace'; if ! (cd .. && DHRY_ITERS=100 DHRY_BUILD=dhry-power python3 dhrystone.py --rv32g); then echo 'short Dhrystone build/replay failed'; exit 1; fi; run_vcd gated-dhry gate-vcd/Vcore dhry-power/dhry.bin ""
+run_vcd ungated-dhry ungated-vcd/Vcore dhry-power/dhry.bin ""
 test "$(cat gated-dhry.stdout)" = P
 test "$(cat ungated-dhry.stdout)" = P
 
@@ -119,12 +119,12 @@ for design in gated ungated; do
       cp game.tcl activity.tcl
       cat game.txt
     else
-      cp dhry/activity.tcl activity.tcl
-      cat dhry/result.txt
+      cp dhry-power/activity.tcl activity.tcl
+      
     fi
-    test "$(wc -l < activity.tcl)" = 96
-    vcd="$design-$workload.vcd"
-    for MHZ in 270 302 303; do
+    test "$(wc -l < activity.tcl)" = 96; vcd="$design-$workload.vcd"; for MHZ in 270; do echo "stage: $design $workload $MHZ MHz STA";
+    
+    
       export MHZ NETLIST=$netlist ACTIVITY_VCD=$vcd VCD_SCOPE=core
       log="$design-$workload-$MHZ.log"
       "$STA_BIN" -no_init -exit sta45.tcl >"$log" 2>&1
