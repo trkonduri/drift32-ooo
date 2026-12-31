@@ -418,7 +418,7 @@ module core #(
   end
   always_comb begin : schedule
     logic [T-1:0] k;
-    logic aok,bok;
+    logic aok,bok,picked;
     v='0;
     aok=0; bok=0;
     for(int q=0;q<W;q++) e[q]=0;
@@ -435,8 +435,8 @@ module core #(
           if(q<BYPASS_DEPTH && src_b[k][T] && e[q]==src_b[k][T-1:0]) bok=1;
         end
         if(!serial && !memory[k] && !done[k] && aok && bok) begin
-          for(int q=0;q<W;q++) if(!v[q]) begin
-            e[q]=k; v[q]=1; break;
+          for(int q=0;q<W;q++) if(!v[q] && !picked) begin
+            e[q]=k; v[q]=1; picked=1;
           end
         end
       end
