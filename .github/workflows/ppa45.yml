@@ -33,7 +33,11 @@ jobs:
           cmake --build "$RUNNER_TEMP/OpenSTA/build" --parallel 2
 
       - name: Install simulator and compiler packages
-        run: python3 -m pip install --disable-pip-version-check ziglang==0.13.0 verilator==5.54.0
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sim"
+          source "$RUNNER_TEMP/sim/bin/activate"
+          python3 -m pip install --disable-pip-version-check ziglang==0.13.0 verilator==5.54.0
+          echo "SIM_PATH=$PATH" >> "$GITHUB_ENV"
 
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
@@ -41,6 +45,18 @@ jobs:
       - name: Run corrected gated and ungated 45nm flow
         run: |
           export STA="$RUNNER_TEMP/OpenSTA/build/sta"
+          # Keep the suite's Yosys but run the pinned simulator with its own binaries.
+          source "$RUNNER_TEMP/sim/bin/activate"
+          export VERILATOR="$RUNNER_TEMP/run-verilator"
+          cat > "$VERILATOR" <<'EOF'
+          #!/bin/bash
+          unset VERILATOR_ROOT VERILATOR_BIN
+          export PATH="$SIM_PATH"
+          exec verilator-cli "$@"
+          EOF
+          chmod +x "$VERILATOR"
+          "$VERILATOR" --version | tee "$RUNNER_TEMP/verilator-version"
+          grep -F '5.054' "$RUNNER_TEMP/verilator-version"
           yosys -V
           yosys -Q -T -p 'help clockgate' | grep -q min_net_size
           bash -n run45.sh
