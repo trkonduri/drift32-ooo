@@ -589,7 +589,7 @@ module core #(
             bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]]<=train(bht[rpc[head+s[T-1:0]][BHT_BITS+1:2]],
                      actual[head+s[T-1:0]]!=rpc[head+s[T-1:0]]+4);
           if(inst[head+s[T-1:0]][6:0]==7'h63 && inst[head+s[T-1:0]][31]) begin
-            automatic logic [LOOP_BITS-1:0] li;
+            logic [LOOP_BITS-1:0] li;
             li=loop_idx(rpc[head+s[T-1:0]]);
             if(!loop_hit(rpc[head+s[T-1:0]])) begin
               loop_valid[li]<=1;
