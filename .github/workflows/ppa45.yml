@@ -85,6 +85,12 @@ jobs:
           make -j2
           make install
           git clone --depth 1 https://github.com/The-OpenROAD-Project/OpenSTA.git "$RUNNER_TEMP/OpenSTA"
+          # Allow longer register feedback settling, retaining the upstream tolerance and warning.
+          git -C "$RUNNER_TEMP/OpenSTA" rev-parse HEAD
+          header="$RUNNER_TEMP/OpenSTA/power/Power.hh"
+          grep -F 'max_activity_passes_ = 50;' "$header"
+          sed -i 's/max_activity_passes_ = 50;/max_activity_passes_ = 250;/' "$header"
+          grep -F 'max_activity_passes_ = 250;' "$header"
           cmake -S "$RUNNER_TEMP/OpenSTA" -B "$RUNNER_TEMP/OpenSTA/build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_TESTS=OFF \
@@ -140,6 +146,15 @@ jobs:
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           make ppa45
           cat build45/*-comparison.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show power diagnostics even if convergence checks fail
+        if: always()
+        run: |
+          for f in build45/*-270.log; do
+            test -f "$f" || continue
+            echo "$f (diagnostic only until all checks pass)"
+            tail -25 "$f"
+          done
 
       - name: Save PPA reports
         if: always()
