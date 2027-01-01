@@ -1,5 +1,22 @@
 # RUSH32-OOO
 
+## 45 nm PPA tracker
+
+[![45 nm PPA on main](https://github.com/trkonduri/rush32-ooo/actions/workflows/ppa45.yml/badge.svg?branch=main)](https://github.com/trkonduri/rush32-ooo/actions/workflows/ppa45.yml?query=branch%3Amain) · [Latest runs and live logs](https://github.com/trkonduri/rush32-ooo/actions/workflows/ppa45.yml?query=branch%3Amain)
+
+Open the newest run and select **ppa45** for the active step, elapsed time and log. The badge updates through GitHub and may lag behind the run list.
+
+**[Run #15](https://github.com/trkonduri/rush32-ooo/actions/runs/53030942829) · [c7a3d33](https://github.com/trkonduri/rush32-ooo/commit/c7a3d33) · Cancelled after 1 h 30 min 24 s**
+
+| Check | Run #15 result |
+| --- | --- |
+| RTL build | Passed with Verilator 5.054 |
+| RV32G Dhrystone | Passed 1,000 iterations at **2.73705 IPC** (753,024 instructions in 275,122 cycles) |
+| Minesweeper | Board cleared |
+| Gated and ungated comparison | GitHub stopped the job at its 90-minute limit. No verified power comparison is available from this run. |
+
+[Job log](https://github.com/trkonduri/rush32-ooo/actions/runs/53030942829/job/164206948182) · [Partial reports](https://github.com/trkonduri/rush32-ooo/actions/runs/53030942829#artifacts)
+
 A 32-bit RISC-V processor in SystemVerilog with RV32I and optional RV32G builds. The default RUSH32 configuration is a five-wide out-of-order core with five integer pipes, one LSU, a 32-entry ROB and parameterized L1/L2 caches. **RUSH32** means *RISC-V Unified Speculative Hardware*. It runs a bare-metal Minesweeper program and Dhrystone, using the [Drift32 baseline](https://github.com/trkonduri/drift32) as the functional reference.
 
 [Play Minesweeper in a browser](https://trkonduri.github.io/rush32-ooo/) · [C to assembly, objects and binary](BUILD.md) · [CPU VCD](cache.vcd) · [Clock gate VCD](clock.vcd) · [PPA trend chart](ppa-trends.svg) · [Reports](results.txt)
