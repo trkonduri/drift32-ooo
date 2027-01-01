@@ -6,16 +6,18 @@
 
 Open the newest run and select **ppa45** for the active step, elapsed time and log. The badge updates through GitHub and may lag behind the run list.
 
-**[Run #15](https://github.com/trkonduri/rush32-ooo/actions/runs/53030942829) · [c7a3d33](https://github.com/trkonduri/rush32-ooo/commit/c7a3d33) · Cancelled after 1 h 30 min 24 s**
+**[Run #21](https://github.com/trkonduri/rush32-ooo/actions/runs/53218133817) · [c6e3d65](https://github.com/trkonduri/rush32-ooo/commit/c6e3d65) · OpenSTA replay passed in 12 min 5 s**
 
-| Check | Run #15 result |
-| --- | --- |
-| RTL build | Passed with Verilator 5.054 |
-| RV32G Dhrystone | Passed 1,000 iterations at **2.73705 IPC** (753,024 instructions in 275,122 cycles) |
-| Minesweeper | Board cleared |
-| Gated and ungated comparison | GitHub stopped the job at its 90-minute limit. No verified power comparison is available from this run. |
+**Timing failed at 270 MHz** with −21.506 ns worst setup slack. The estimates below use that target frequency. They do not establish a working 270 MHz operating point.
 
-[Job log](https://github.com/trkonduri/rush32-ooo/actions/runs/53030942829/job/164206948182) · [Partial reports](https://github.com/trkonduri/rush32-ooo/actions/runs/53030942829#artifacts)
+| RV32I workload | Gated mW | Full clock mW | Gated mW/GHz | Full clock mW/GHz | Total power saved |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dhrystone | 185.98 | 312.18 | 688.83 | 1,156.23 | 40.42% |
+| Minesweeper | 152.81 | 279.00 | 565.97 | 1,033.34 | 45.23% |
+
+Both cases reuse [run #18](https://github.com/trkonduri/rush32-ooo/actions/runs/53133328657)'s mapped Nangate45 netlist and workload traces. The full-clock estimate overrides output and sink clock activity on the same implementation. The clock gates remain in the design. Both traces matched 61,665 of 61,687 register outputs, 1,707 gates and 53,619 gated clock sinks. The workflow allows up to 250 OpenSTA propagation passes with the original convergence tolerance.
+
+The separate RV32G RTL Dhrystone run passed 1,000 iterations at **2.73705 IPC**. [Power reports and logs](https://github.com/trkonduri/rush32-ooo/actions/runs/53218133817#artifacts)
 
 A 32-bit RISC-V processor in SystemVerilog with RV32I and optional RV32G builds. The default RUSH32 configuration is a five-wide out-of-order core with five integer pipes, one LSU, a 32-entry ROB and parameterized L1/L2 caches. **RUSH32** means *RISC-V Unified Speculative Hardware*. It runs a bare-metal Minesweeper program and Dhrystone, using the [Drift32 baseline](https://github.com/trkonduri/drift32) as the functional reference.
 
