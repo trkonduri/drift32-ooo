@@ -6,7 +6,7 @@ on:
 jobs:
   ppa45:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 600  # GitHub-hosted jobs are capped at 360 minutes.
     steps:
       - name: Check out source
         uses: actions/checkout@v4
