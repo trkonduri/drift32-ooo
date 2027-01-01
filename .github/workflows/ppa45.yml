@@ -14,6 +14,48 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Check single-netlist clock annotation with a half-rate gate
+        run: |
+          bash -n run45.sh
+          mkdir -p "$RUNNER_TEMP/clock-test"
+          sed -n '/^cat >clock_activity.py /,/^PY$/p' run45.sh | sed '1d;$d' > "$RUNNER_TEMP/clock-test/check.py"
+          cd "$RUNNER_TEMP/clock-test"
+          cat > mapped.v <<'EOF'
+          CLKGATE_X8 rushicg_0 (.CK(clk), .E(en), .GCK(g));
+          DFF_X1 ff (.CK(g), .D(d), .Q(q));
+          EOF
+          cat > gated-test.vcd <<'EOF'
+          $scope module TOP $end
+          $scope module core $end
+          $var wire 1 A clk $end
+          $scope module rushicg_0 $end
+          $var wire 1 B GCK $end
+          $upscope $end
+          $upscope $end
+          $upscope $end
+          $enddefinitions $end
+          #0
+          0A
+          0B
+          #1
+          1A
+          1B
+          #2
+          0A
+          0B
+          #3
+          1A
+          #4
+          0A
+          EOF
+          python3 check.py test
+          grep -Fx 'apply_clock rushicg_0 {ff/CK} 1.0 0.25' gated-test.tcl
+          grep -Fx 'apply_clock rushicg_0 {ff/CK} 2 0.5' full-test.tcl
+          test "$(cat test.scope)" = TOP/core
+          sed -i '/ GCK /d' gated-test.vcd
+          if python3 check.py test 2>negative.log; then exit 1; fi
+          grep -q 'missing GCK trace' negative.log
+
       - name: Install synthesis and STA tools
         run: |
           sudo apt-get update
@@ -46,7 +88,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version: '2025-06-01'
-      - name: Run corrected gated and ungated 45nm flow
+      - name: Compare measured and full-rate clocks on one 45nm netlist
         run: |
           export STA="$RUNNER_TEMP/OpenSTA/build/sta"
           # Keep the suite's Yosys but run the pinned simulator with its own binaries.
@@ -72,6 +114,7 @@ jobs:
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           make ppa45
+          cat build45/*-comparison.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save PPA reports
         if: always()
@@ -81,6 +124,7 @@ jobs:
           path: |
             build45/*.log
             build45/*.txt
+            build45/*.tcl
             build45/*.vcd
             build45/*.stdout
             build45/*.stderr
