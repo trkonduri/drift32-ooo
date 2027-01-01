@@ -2,9 +2,15 @@ name: 45nm PPA
 
 on:
   workflow_dispatch:
+    inputs:
+      replay18:
+        description: Replay 270 MHz STA from run 18 only (fd1d834)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   ppa45:
@@ -56,6 +62,15 @@ jobs:
           if python3 check.py test 2>negative.log; then exit 1; fi
           grep -q 'missing GCK trace' negative.log
 
+      - name: Restore run 18 netlist and waveforms
+        if: inputs.replay18
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53133328657
+          name: ppa45-reports
+          path: build45
+
       - name: Install synthesis and STA tools
         run: |
           sudo apt-get update
@@ -78,6 +93,7 @@ jobs:
           cmake --build "$RUNNER_TEMP/OpenSTA/build" --parallel 2
 
       - name: Install simulator and compiler packages
+        if: inputs.replay18 == false
         run: |
           python3 -m venv "$RUNNER_TEMP/sim"
           source "$RUNNER_TEMP/sim/bin/activate"
@@ -85,10 +101,19 @@ jobs:
           echo "SIM_PATH=$PATH" >> "$GITHUB_ENV"
 
       - uses: YosysHQ/setup-oss-cad-suite@v4
+        if: inputs.replay18 == false
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version: '2025-06-01'
+      - name: Replay OpenSTA with archived run 18 inputs
+        if: inputs.replay18
+        run: |
+          bash -n run45.sh
+          STA_ONLY=1 STA="$RUNNER_TEMP/OpenSTA/build/sta" bash run45.sh
+          cat build45/*-comparison.txt >> "$GITHUB_STEP_SUMMARY"
+
       - name: Compare measured and full-rate clocks on one 45nm netlist
+        if: inputs.replay18 == false
         run: |
           export STA="$RUNNER_TEMP/OpenSTA/build/sta"
           # Keep the suite's Yosys but run the pinned simulator with its own binaries.
