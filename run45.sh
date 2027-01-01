@@ -48,6 +48,10 @@ from pathlib import Path
 work = sys.argv[1]
 net = Path('mapped.v').read_text()
 gates = {}
+# Match only stable public Q nets, never auto-numbered Yosys temporaries.
+q_pins = collections.defaultdict(list)
+def canonical(s):
+    return ''.join(s.lstrip('\\').split())
 loads = collections.defaultdict(list)
 for cell, name, ports in re.findall(r'^\s*(CLKGATE_X8|DFF\w*)\s+(\S+)\s*\(([^;]*)\);', net, re.M):
     pins = dict(re.findall(r'\.(\w+)\s*\(\s*([^()]+?)\s*\)', ports))
@@ -55,11 +59,17 @@ for cell, name, ports in re.findall(r'^\s*(CLKGATE_X8|DFF\w*)\s+(\S+)\s*\(([^;]*
         assert pins['CK'] == 'clk' and name.isidentifier(), (name, pins)
         gates[name] = pins['GCK']
     else:
+        q = canonical(pins.get('Q',''))
+        if q and not re.match(r'^_\d+_', q):
+            q_pins[q].append(name + '/Q')
         loads[pins['CK']].append(name + '/CK')
 assert gates and len(gates) == net.count('CLKGATE_X8 ')
 assert set(loads) - {'clk'} == set(gates.values()), 'unmatched gated clock network'
 del net
 ids, stack = {}, []
+watch = collections.defaultdict(list)
+values, last, high, toggles = {}, {}, collections.Counter(), collections.Counter()
+now = 0
 with open('gated-' + work + '.vcd') as f:
     for line in f:
         v = line.split()
@@ -67,6 +77,16 @@ with open('gated-' + work + '.vcd') as f:
         if v[0] == '$scope': stack.append(v[2])
         elif v[0] == '$upscope': stack.pop()
         elif v[0] == '$var' and stack:
+            if stack[-1]=='core':
+                root = canonical(v[4])
+                width = int(v[2])
+                rng = re.fullmatch(r'\[(\d+):(\d+)\]', v[5])
+                left, right = map(int,rng.groups()) if rng else (width-1,0)
+                for offset in range(width):
+                    bit = right + offset * (1 if left>=right else -1)
+                    netname = root if width==1 and root in q_pins else f'{root}[{bit}]'
+                    for pin in q_pins.get(netname,()):
+                        watch[v[3]].append((offset,pin))
             if v[4] == 'clk' and stack[-1] == 'core':
                 ids['clk'] = v[3]
                 scope = '/'.join(stack)
@@ -76,6 +96,22 @@ with open('gated-' + work + '.vcd') as f:
     count = dict.fromkeys(ids.values(),0)
     state = {}
     for line in f:
+        if line[0]=='#':
+            now = int(line[1:])
+            continue
+        if line[0] in '01b':
+            bits, code = line[1:].split() if line[0]=='b' else (line[0],line[1:].strip())
+            if code in watch:
+                val = int(bits,2)
+                prev = values.get(code)
+                diff = -1 if prev is None else prev ^ val
+                for offset,pin in watch[code]:
+                    if diff & (1<<offset):
+                        if prev is not None:
+                            toggles[pin] += 1
+                            if prev & (1<<offset): high[pin] += now-last[pin]
+                        last[pin] = now
+                values[code] = val
         if line[0] not in '01': continue
         k = line[1:].strip()
         if k in count:
@@ -83,6 +119,13 @@ with open('gated-' + work + '.vcd') as f:
             state[k] = line[0]
 ref = count[ids['clk']]
 assert ref > 0 and set(state)==set(count)
+print('Measured Q outputs',len(last),'of',sum(map(len,loads.values())))
+if work != 'test' and not last: sys.exit('No mapped register outputs matched')
+with open(work+'-registers.tcl','w') as out:
+    for code, entries in watch.items():
+        for offset,pin in entries:
+            if values[code] & (1<<offset): high[pin] += now-last[pin]
+            print('set_power_activity -pins [get_pins',pin,'] -activity',2*toggles[pin]/ref,'-duty',high[pin]/now,file=out)
 Path(work+'.scope').write_text(scope)
 with open('gated-'+work+'.tcl','w') as a, open('full-'+work+'.tcl','w') as b:
     for name, wire in gates.items():
@@ -146,6 +189,7 @@ for workload in dhry game; do
   python3 clock_activity.py "$workload"
   export VCD_SCOPE="$(cat "$workload.scope")"
   for mode in gated full; do
+    cat "$workload-registers.tcl" >> "$mode-$workload.tcl"
     export CLOCK_ACTIVITY="$mode-$workload.tcl"
     log="$mode-$workload-$MHZ.log"
     echo "stage: $mode $workload $MHZ MHz STA"
