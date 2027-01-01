@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Run with make ppa45. Inputs: reproducible RTL simulations for both workloads.
 #
-# Power is intentionally measured from gate-level VCDs for both variants. The
-# previous flow only propagated 96 top-level input activities, which made a
-# gated clock look as if it still toggled and could report more power for the
-# gated design than for the ungated one.
+# One gated implementation, two clock activity assumptions per workload.
 set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
@@ -24,7 +21,7 @@ if ! grep -q 'MINESWEEPER CLEAR' build45/game.log; then
   cat build45/game.log build45/game.txt
   exit 1
 fi
-cp check_sta.py integer.sv cache.sv core.sv synth45.ys synth45_ungated.ys abc.constr sta45.tcl build45/
+cp check_sta.py integer.sv cache.sv core.sv synth45.ys abc.constr sta45.tcl build45/
 cd build45
 YOSYS_BIN=${YOSYS:-yosys}
 STA_BIN=${STA:-sta}
@@ -34,45 +31,76 @@ if ! command -v "$YOSYS_BIN" >/dev/null; then
   echo "missing Yosys executable: $YOSYS_BIN"
   exit 127
 fi
-# Reuse identical flattened RV32I logic before the variants diverge.
-diff <(head -n 3 synth45.ys) <(head -n 3 synth45_ungated.ys)
-grep -q '^synth .* -noabc$' synth45.ys
-sed -i '3a write_rtlil common.il' synth45.ys
-sed -i '1,3d' synth45_ungated.ys
-sed -i '1i read_rtlil common.il' synth45_ungated.ys
+export MHZ=270 VCD_MHZ=270
+# Match public ICG instance names, never transient Yosys wire IDs.
+cat >clock_activity.py <<'PY'
+import collections, re, sys
+from pathlib import Path
+work = sys.argv[1]
+net = Path('mapped.v').read_text()
+gates = {}
+loads = collections.defaultdict(list)
+for cell, name, ports in re.findall(r'^\s*(CLKGATE_X8|DFF\w*)\s+(\S+)\s*\(([^;]*)\);', net, re.M):
+    pins = dict(re.findall(r'\.(\w+)\s*\(\s*([^()]+?)\s*\)', ports))
+    if cell == 'CLKGATE_X8':
+        assert pins['CK'] == 'clk' and name.isidentifier(), (name, pins)
+        gates[name] = pins['GCK']
+    else:
+        loads[pins['CK']].append(name + '/CK')
+assert gates and len(gates) == net.count('CLKGATE_X8 ')
+assert set(loads) - {'clk'} == set(gates.values()), 'unmatched gated clock network'
+del net
+ids, stack = {}, []
+with open('gated-' + work + '.vcd') as f:
+    for line in f:
+        v = line.split()
+        if not v: continue
+        if v[0] == '$scope': stack.append(v[2])
+        elif v[0] == '$upscope': stack.pop()
+        elif v[0] == '$var' and stack:
+            if v[4] == 'clk' and stack[-1] == 'core':
+                ids['clk'] = v[3]
+                scope = '/'.join(stack)
+            if v[4] == 'GCK' and stack[-1] in gates: ids[stack[-1]] = v[3]
+        elif v[0] == '$enddefinitions': break
+    assert set(ids) == set(gates) | {'clk'}, (len(ids),len(gates),'missing GCK trace')
+    count = dict.fromkeys(ids.values(),0)
+    state = {}
+    for line in f:
+        if line[0] not in '01': continue
+        k = line[1:].strip()
+        if k in count:
+            if k in state and state[k] != line[0]: count[k] += 1
+            state[k] = line[0]
+ref = count[ids['clk']]
+assert ref > 0 and set(state)==set(count)
+Path(work+'.scope').write_text(scope)
+with open('gated-'+work+'.tcl','w') as a, open('full-'+work+'.tcl','w') as b:
+    for name, wire in gates.items():
+        ratio = count[ids[name]] / ref
+        assert 0 <= ratio <= 1 and loads[wire]
+        base = 'apply_clock ' + name + ' {' + ' '.join(loads[wire]) + '}'
+        print(base, 2*ratio, ratio/2, file=a)
+        print(base, 2, 0.5, file=b)
+print(work, 'scope', scope, 'reference edges', ref, 'gates', len(gates))
+PY
+python3 -m py_compile clock_activity.py
 echo 'stage: gated synthesis'
  if ! "$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1; then
   echo 'gated Yosys synthesis failed'
   cat synth-gated.log
   exit 1
 fi
-echo 'stage: ungated synthesis'; if ! "$YOSYS_BIN" -s synth45_ungated.ys >synth-ungated.log 2>&1; then
-  echo 'ungated Yosys synthesis failed'
-  cat synth-ungated.log
-  exit 1
-fi
 grep -E 'Number of cells|Chip area|sequential elements' synth-gated.log | tail -3
-grep -E 'Number of cells|Chip area|sequential elements' synth-ungated.log | tail -3
 
-# The simulator uses the post-clock-gate RTL netlist (gated.v/ungated.v), while
-# STA uses the corresponding standard-cell mapped netlist. Yosys preserves the
-# gate-generated signal names, so read_vcd can annotate the mapped design,
-# including the GCK nets. This avoids pretending that a pre-mapping RTL VCD is
-# a top-level-only measurement.
 if ! command -v "$VERILATOR_BIN" >/dev/null; then
   echo "missing Verilator executable: $VERILATOR_BIN"
   exit 127
 fi
-echo 'stage: gated VCD simulator build'; if ! "$VERILATOR_BIN" --cc --exe -Wno-fatal --build -Wno-UNOPTFLAT --trace-vcd --trace-structs \
-  --Mdir gate-vcd -j 4 --top-module core gated.v ../icg_model.sv "$ROOT/sim.cpp" >verilator-gated.log 2>&1; then
+echo 'stage: gated VCD simulator build'; if ! "$VERILATOR_BIN" --cc --exe -Wno-fatal --build -Wno-UNOPTFLAT --trace-vcd --trace-structs --output-split 10000 \
+  --Mdir gate-vcd -j 2 --top-module core gated.v ../icg_model.sv "$ROOT/sim.cpp" >verilator-gated.log 2>&1; then
   echo 'gated Verilator build failed'
   cat verilator-gated.log
-  exit 1
-fi
-echo 'stage: ungated VCD simulator build'; if ! "$VERILATOR_BIN" --cc --exe -Wno-fatal --build --trace-vcd --trace-structs \
-  --Mdir ungated-vcd -j 4 --top-module core ungated.v "$ROOT/sim.cpp" >verilator-ungated.log 2>&1; then
-  echo 'ungated Verilator build failed'
-  cat verilator-ungated.log
   exit 1
 fi
 
@@ -93,51 +121,44 @@ echo 'stage: gated Minesweeper VCD'; if ! VCD_OUT="$PWD/gated-game.vcd" gate-vcd
   cat gated-game.stdout gated-game.stderr
   exit 1
 fi
-echo 'stage: ungated Minesweeper VCD'; if ! VCD_OUT="$PWD/ungated-game.vcd" ungated-vcd/Vcore CJQXabdefghiklmnoprstuvwy ../game.bin \
-  >ungated-game.stdout 2>ungated-game.stderr; then
-  echo 'ungated Minesweeper replay failed'
-  cat ungated-game.stdout ungated-game.stderr
-  exit 1
-fi
 if ! grep -q 'MINESWEEPER CLEAR' gated-game.stdout; then
   echo 'gated Minesweeper replay did not clear'
   cat gated-game.stdout gated-game.stderr
   exit 1
 fi
-if ! grep -q 'MINESWEEPER CLEAR' ungated-game.stdout; then
-  echo 'ungated Minesweeper replay did not clear'
-  cat ungated-game.stdout ungated-game.stderr
-  exit 1
-fi
 echo 'stage: short Dhrystone power trace'; if ! (cd .. && SIM=./obj_dir/Vcore DHRY_ITERS=100 DHRY_BUILD=dhry-power python3 dhrystone.py); then echo 'short Dhrystone build/replay failed'; exit 1; fi; run_vcd gated-dhry gate-vcd/Vcore dhry-power/dhry.bin ""
-run_vcd ungated-dhry ungated-vcd/Vcore dhry-power/dhry.bin ""
 test "$(cat gated-dhry.stdout)" = P
-test "$(cat ungated-dhry.stdout)" = P
-
-for design in gated ungated; do
-  if [[ $design == gated ]]; then
-    netlist=mapped.v
-  else
-    netlist=mapped-ungated.v
-  fi
-  for workload in dhry game; do
-    if [[ $workload == game ]]; then
-      cp game.tcl activity.tcl
-      cat game.txt
-    else
-      cp dhry-power/activity.tcl activity.tcl
-      
-    fi
-    test "$(wc -l < activity.tcl)" = 96; vcd="$design-$workload.vcd"; for MHZ in 270; do echo "stage: $design $workload $MHZ MHz STA";
-    
-    
-      export MHZ NETLIST=$netlist ACTIVITY_VCD=$vcd VCD_SCOPE=TOP/core
-      log="$design-$workload-$MHZ.log"
-      "$STA_BIN" -no_init -exit sta45.tcl >"$log" 2>&1 || { tail -80 "$log"; exit 1; }
-      if grep -E "^Error|^Warning" "$log" | grep -v "^Warning: There are 32 unconstrained endpoints.$"; then exit 1; fi
-      if grep -q "unconstrained endpoints" "$log"; then python3 check_sta.py "$log"; fi
-      echo "$design $workload at $MHZ MHz"
-      grep -E '^worst slack|^Total ' "$log"
-    done
+export NETLIST=mapped.v
+for workload in dhry game; do
+  export ACTIVITY_VCD="gated-$workload.vcd"
+  test -s "$ACTIVITY_VCD"
+  python3 clock_activity.py "$workload"
+  export VCD_SCOPE="$(cat "$workload.scope")"
+  for mode in gated full; do
+    export CLOCK_ACTIVITY="$mode-$workload.tcl"
+    log="$mode-$workload-$MHZ.log"
+    echo "stage: $mode $workload $MHZ MHz STA"
+    "$STA_BIN" -no_init -exit sta45.tcl >"$log" 2>&1 || { tail -80 "$log"; exit 1; }
+    if grep -E '^Error|^Warning' "$log" | grep -v '^Warning: There are 32 unconstrained endpoints.$'; then exit 1; fi
+    if grep -q 'unconstrained endpoints' "$log"; then python3 check_sta.py "$log"; fi
+    grep '^Clock annotation' "$log"
+    grep -E '^worst slack|^Total ' "$log"
   done
+  python3 - "$workload" "$MHZ" <<'PY' | tee "$workload-comparison.txt"
+from pathlib import Path
+import sys, math
+work, freq = sys.argv[1:]
+def power(mode):
+    rows = [s.split() for s in Path(f'{mode}-{work}-{freq}.log').read_text().splitlines() if s.startswith('Total ')]
+    assert len(rows)==1, rows
+    internal, switching, leakage, total = map(float,rows[0][1:5])
+    assert math.isfinite(total) and total>0
+    print(work, mode, total*1000, 'mW', total*1e6/float(freq), 'mW/GHz')
+    return internal+switching, total
+a,x = power('gated')
+b,y = power('full')
+if Path('gated-'+work+'.tcl').read_text() != Path('full-'+work+'.tcl').read_text() and a==b:
+    sys.exit('No dynamic power response to clock override. Inspect OpenSTA annotation.')
+print('Same-netlist estimated savings (%)',100*(y-x)/y)
+PY
 done
