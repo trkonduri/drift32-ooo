@@ -2,6 +2,8 @@ read_liberty -lib -ignore_miss_func ng.lib
 read_verilog -sv integer.sv cache.sv core.sv
 synth -flatten -top core -noabc
 clockgate -pos CLKGATE_X8 E:CK:GCK -min_net_size 8
+# Preserve the gate instance IDs through DFF and combinational mapping.
+rename -enumerate -pattern rushicg_% t:CLKGATE_X8
 write_verilog -noattr gated.v
 dfflibmap -liberty ng.lib
 abc -liberty ng.lib -constr abc.constr
