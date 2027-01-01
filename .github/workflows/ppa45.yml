@@ -3,6 +3,9 @@ name: 45nm PPA
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   ppa45:
     runs-on: ubuntu-24.04
@@ -39,8 +42,9 @@ jobs:
           python3 -m pip install --disable-pip-version-check ziglang==0.13.0 verilator==5.54.0
           echo "SIM_PATH=$PATH" >> "$GITHUB_ENV"
 
-      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - uses: YosysHQ/setup-oss-cad-suite@v4
         with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           version: '2025-06-01'
       - name: Run corrected gated and ungated 45nm flow
         run: |
