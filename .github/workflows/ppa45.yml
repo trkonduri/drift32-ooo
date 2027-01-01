@@ -34,6 +34,7 @@ jobs:
           $scope module TOP $end
           $scope module core $end
           $var wire 1 A clk $end
+          $var wire 1 C q $end
           $scope module rushicg_0 $end
           $var wire 1 B GCK $end
           $upscope $end
@@ -42,11 +43,13 @@ jobs:
           $enddefinitions $end
           #0
           0A
+          0C
           0B
           #1
           1A
           1B
           #2
+          1C
           0A
           0B
           #3
@@ -55,6 +58,7 @@ jobs:
           0A
           EOF
           python3 check.py test
+          grep -F 'ff/Q ] -activity 0.5 -duty 0.5' test-registers.tcl
           grep -Fx 'apply_clock rushicg_0 {ff/CK} 1.0 0.25' gated-test.tcl
           grep -Fx 'apply_clock rushicg_0 {ff/CK} 2 0.5' full-test.tcl
           test "$(cat test.scope)" = TOP/core
