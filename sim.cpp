@@ -43,7 +43,11 @@ int main(int argc,char **argv) {
 #if VM_TRACE
     Verilated::traceEverOn(true);
     VerilatedVcdC waves;
-    uint64_t stamp=0;
+    uint64_t stamp=0, half_edges=0;
+    const char *freq=std::getenv("VCD_MHZ");
+    const unsigned mhz=freq ? std::stoul(freq) : 1000;
+    if(!mhz || mhz>500000) return 7;
+    auto advance=[&] { stamp=(++half_edges*500000ULL+mhz/2)/mhz; };
 #endif
     Vcore cpu;
 #if VM_TRACE
@@ -59,8 +63,9 @@ int main(int argc,char **argv) {
 #endif
         cpu.clk=1;cpu.eval();
 #if VM_TRACE
-        waves.dump(stamp+500);
-        stamp+=1000;
+        advance();
+        waves.dump(stamp);
+        advance();
 #endif
         cpu.clk=0;cpu.eval();
     };
