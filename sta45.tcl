@@ -6,7 +6,7 @@ if {[info exists ::env(NETLIST)]} {
 read_verilog $netlist
 link_design core
 create_clock -name cpu -period [expr {1000.0/$::env(MHZ)}] [get_ports clk]
-set io [get_ports {reset ins[*] ins1[*] data[*]}]
+set io [get_ports {reset ins[*] ins1[*] ins2[*] ins3[*] ins4[*] data[*]}]
 puts "input count [llength $io]"
 set_input_delay -clock cpu 0.2 $io
 set_output_delay -clock cpu 0.2 [all_outputs]
@@ -36,8 +36,25 @@ if {[info exists ::env(ACTIVITY_VCD)] && [file exists $::env(ACTIVITY_VCD)]} {
   source activity.tcl
 }
 set_power_activity -input_ports [get_ports reset] -activity 0 -duty 0
+# Apply measured or full-rate activity only after loading the shared data VCD.
+if {[info exists ::env(CLOCK_ACTIVITY)]} {
+  set groups 0
+  set sinks 0
+  proc apply_clock {gate loads edges duty} {
+    global groups sinks
+    set names [linsert $loads 0 $gate/GCK]
+    set pins [get_pins $names]
+    if {[llength $pins] != [llength $names]} {error "Unresolved clock pins on $gate"}
+    set_power_activity -pins $pins -activity $edges -duty $duty
+    incr groups
+    incr sinks [llength $loads]
+  }
+  source $::env(CLOCK_ACTIVITY)
+  if {!$groups || !$sinks} {error "No clock gates annotated"}
+  puts "Clock annotation $::env(CLOCK_ACTIVITY) gates=$groups sinks=$sinks"
+}
 if {[llength [info commands report_activity_annotation]]} {
-  report_activity_annotation -report_annotated -report_unannotated
+  report_activity_annotation
 }
 report_power -digits 6
 exit
