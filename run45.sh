@@ -11,6 +11,14 @@ if [[ ! -s build45/ng.lib ]]; then
   mv build45/ng.tmp build45/ng.lib
 fi
 echo '8d540a4d4cf6d09d27c87ad067857a9c0c2eeb023ab7a56e058cd3113db4e9b1  build45/ng.lib' | sha256sum -c -
+replay=${STA_ONLY:-0}
+if [[ $replay == 1 ]]; then
+  for f in mapped.v gated-dhry.vcd gated-game.vcd gated-dhry.stdout gated-game.stdout; do
+    test -s "build45/$f" || { echo "Missing replay file $f"; exit 1; }
+  done
+  grep -q 'MINESWEEPER CLEAR' build45/gated-game.stdout
+  echo 'Replaying saved netlist and both traces without synthesis'
+else
 if ! ./obj_dir/Vcore CJQXabdefghiklmnoprstuvwy game.bin build45/game.tcl >build45/game.log 2>build45/game.txt; then
   echo 'baseline Minesweeper replay failed'
   cat build45/game.log build45/game.txt
@@ -21,13 +29,14 @@ if ! grep -q 'MINESWEEPER CLEAR' build45/game.log; then
   cat build45/game.log build45/game.txt
   exit 1
 fi
+fi
 cp check_sta.py integer.sv cache.sv core.sv synth45.ys abc.constr sta45.tcl build45/
 cd build45
 YOSYS_BIN=${YOSYS:-yosys}
 STA_BIN=${STA:-sta}
 VERILATOR_BIN=${VERILATOR:-verilator-cli}
 
-if ! command -v "$YOSYS_BIN" >/dev/null; then
+if [[ $replay != 1 ]] && ! command -v "$YOSYS_BIN" >/dev/null; then
   echo "missing Yosys executable: $YOSYS_BIN"
   exit 127
 fi
@@ -85,6 +94,7 @@ with open('gated-'+work+'.tcl','w') as a, open('full-'+work+'.tcl','w') as b:
 print(work, 'scope', scope, 'reference edges', ref, 'gates', len(gates))
 PY
 python3 -m py_compile clock_activity.py
+if [[ $replay != 1 ]]; then
 echo 'stage: gated synthesis'
  if ! "$YOSYS_BIN" -s synth45.ys >synth-gated.log 2>&1; then
   echo 'gated Yosys synthesis failed'
@@ -127,6 +137,7 @@ if ! grep -q 'MINESWEEPER CLEAR' gated-game.stdout; then
   exit 1
 fi
 echo 'stage: short Dhrystone power trace'; if ! (cd .. && SIM=./obj_dir/Vcore DHRY_ITERS=100 DHRY_BUILD=dhry-power python3 dhrystone.py); then echo 'short Dhrystone build/replay failed'; exit 1; fi; run_vcd gated-dhry gate-vcd/Vcore dhry-power/dhry.bin ""
+fi
 test "$(cat gated-dhry.stdout)" = P
 export NETLIST=mapped.v
 for workload in dhry game; do
