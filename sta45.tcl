@@ -19,7 +19,7 @@ report_checks -to [get_ports mem_read] -format end -digits 6
 report_checks -digits 5 -fields {slew capacitance}
 report_worst_slack -digits 6
 report_checks -path_delay min -format end -digits 6
-report_check_types -max_transition -all_violators
+report_check_types -max_slew -violators
 # Prefer activity from a gate-level VCD. The old input-only activity file is
 # retained as a fallback for users running this script by hand. In particular,
 # read_vcd is what lets OpenSTA see that a generated GCK net is quiet while its
