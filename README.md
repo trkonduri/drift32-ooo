@@ -6,6 +6,9 @@
 
 Open the newest run and select **ppa45** for the active step, elapsed time and log. The badge updates through GitHub and may lag behind the run list.
 
+**[Run #22](https://github.com/trkonduri/rush32-ooo/actions/runs/53224500777) · Five-wide timing experiment**  
+Select **Five-wide parallel issue without ALU chaining** in the 45 nm workflow to reproduce it. The build sets `BYPASS_DEPTH=0` for both RTL and mapping. It ranks ready ROB entries by age in parallel and removes same-cycle ALU-to-ALU and ALU-to-LSU dependencies. This may cost IPC. Compare setup and hold at the same 270 MHz constraint before promoting this configuration. The default remains depth 5. The workflow badge tracks job completion, not timing closure.
+
 **[Run #21](https://github.com/trkonduri/rush32-ooo/actions/runs/53218133817) · [c6e3d65](https://github.com/trkonduri/rush32-ooo/commit/c6e3d65) · OpenSTA replay passed in 12 min 5 s**
 
 **Timing failed at 270 MHz** with −21.506 ns worst setup slack. The estimates below use that target frequency. They do not establish a working 270 MHz operating point.
@@ -150,21 +153,21 @@ The checked-in default uses a one-cycle last-level refill. This is a deliberate 
 | Same-cycle ALU bypass, depth 1 | 3.029 | 2.002 | 376,103 | Not characterized | Not characterized | Measured tradeoff |
 | Same-cycle ALU bypass, depth 2 | 3.113 | 2.018 | 373,102 | Not characterized | Not characterized | Measured tradeoff |
 | Same-cycle ALU bypass, depth 3 | 3.133 | 2.018 | 373,100 | Not characterized | Not characterized | Timing-balanced candidate |
-| Same-cycle ALU bypass, depth 5 (`BYPASS_DEPTH=5`) | **3.142** | **2.018** | **373,100** | **Pending** | **Pending** | **Current selected**: highest measured IPC; fresh PPA required |
+| Same-cycle ALU bypass, depth 5 (`BYPASS_DEPTH=5`) | **3.142** | **2.018** | **373,100** | **Pending** | **Pending** | Intermediate bypass milestone |
 | Same-cycle ALU→LSU operand bypass | 3.192 | 2.605 | 289,112 | Pending | Pending | Accepted: removes address/data dependency bubble |
 | Partial-store cache-line merge | 3.192 | 2.679 | 281,120 | Pending | Pending | Accepted: avoids repeated string-store refills |
-| Loop-exit predictor | **3.383** | **2.737** | **275,122** | Pending | Pending | **Current selected**: fewer loop-exit redirects |
+| Loop-exit predictor | **3.383** | **2.737** | **275,122** | 1.145463 (RV32I) | 270 MHz failed | **Current selected**: fewer loop-exit redirects |
 | Five-wide, 64-entry ROB, 1 KiB L1 / 4 KiB L2 | 2.651 | 1.575 | 478,131 | Not characterized | Not characterized | Rejected: no cycle gain for extra ROB state |
 | Wider BHT (8/9 bits) | No measurable gain | No measurable gain | — | Not characterized | Not characterized | Rejected: extra predictor state without IPC benefit |
 | L2 enlarged to 4 KiB, prior two-wide point | — | 1.505 | 500,193 | Not characterized | Not characterized | Historical: small gain before five-wide retuning |
 
 Minesweeper retires 256,205 instructions in the current run. The optimized five-wide selected default retires Dhrystone's 754,423-instruction full run in 275,711 cycles (ROI: 753,024 instructions in 275,122 cycles), for 2.73693 full-run IPC and 2.73705 ROI IPC. The independent checker matches every retirement. Relative to the previous five-wide point, the selected changes reduce Dhrystone ROI cycles by 41.4% and raise Minesweeper IPC by 27.6%. The single LSU and in-order commit window still prevent sustained 5 IPC.
 
-The prior RV32I Nangate45 proxy numbers remain shown above for comparison; this commit intentionally does not rerun area or timing for the new bypass, predictor and cache-path logic. “Pending” is therefore an explicit gap, not an assumed timing result. The selected candidate is within the requested architectural search budget, but it needs a fresh synthesis before making a PPA claim. Rejected experiments included 8/16 KiB L2 variants (no cycle change), a 64-entry ROB (no cycle change), a retired global-history gshare predictor (615,069 cycles and 100,020 redirects), and full-word store-to-load forwarding (no Dhrystone cycle change). The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
+Physical results cover the RV32I proxy only. The mapped baseline exceeds the historical 0.1433 mm² budget. Pending cells indicate missing measurements for individual intermediate versions. Rejected experiments included 8/16 KiB L2 variants (no cycle change), a 64-entry ROB (no cycle change), a retired global-history gshare predictor (615,069 cycles and 100,020 redirects), and full-word store-to-load forwarding (no Dhrystone cycle change). The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
 
 ![PPA and IPC trends](ppa-trends.svg)
 
-The chart separates measured pre-layout points from pending characterization. The area/frequency panel shows the prior measured points and the 50% area envelope (0.1433 mm²); it does not assign an area or Fmax to the selected bypass/cache-path point.
+Each dot represents one configuration in table order. Gaps indicate missing runs. The lower panels use the mapped RV32I baseline from runs #18 and #21. At 270 MHz the period budget is 3.704 ns. Subtracting setup slack of −21.506 ns gives an implied period of 25.210 ns (about 39.67 MHz for a single-cycle path). This estimate needs a new STA check at that period. Worst hold slack was +0.082 ns.
 
 The scheduler refinement follows the age-ordered issue and split-queue ideas described in the [BOOM issue-unit documentation](https://docs.boom-core.org/en/latest/sections/issue-units.html). The load bypass follows BOOM's load/store dependency ideas described in the [BOOM LSU documentation](https://docs.boom-core.org/en/latest/sections/load-store-unit.html). Independent younger RAM loads can pass a held store; same-word accesses, partial stores and MMIO remain ordered. The selected point combines that bypass with a 32-entry ROB, a 1 KiB L1, a 4 KiB L2, a parallel L2 tag probe, fast one-cycle cold-miss launch, age-ordered ALU selection, bounded same-cycle ALU/LSU bypass (`BYPASS_DEPTH=5`), same-cycle cache-response wakeup, partial-store line merging, a loop-exit predictor, split store address/data tracking and early load retirement. A prototype younger-load bypass over an unready older load was tested but did not move Dhrystone, so it was not retained in the critical path. Wider BHT tables, a 64-entry ROB and larger caches were measured without a Dhrystone cycle improvement; fresh PPA characterization is deliberately deferred.
 
@@ -184,20 +187,7 @@ not annotate the internally generated `GCK` nets.
 
 Yosys and ABC mapped the CPU and both flip-flop caches. OpenSTA used Nangate45 typical at 1.1 V and 25 °C, 200 ps I/O delays, 50 ps transitions, 100 ps setup uncertainty and 5 fF loads. The gated design passed at 302 MHz with 0.455 ps setup margin and missed at 303 MHz. The previous core met 274 MHz. The 32 reported unconstrained data endpoints are constant-zero x0 inputs, checked by [check_sta.py](check_sta.py).
 
-The power flow is now corrected. `make ppa45` synthesizes both `mapped.v` and
-`mapped-ungated.v`, runs each workload through a trace-enabled gate-level
-netlist, and passes the resulting VCD to OpenSTA with `read_vcd`. The VCD
-contains the generated clock-gate signals, so a stopped `GCK` no longer gets
-the parent clock's activity propagated through it. `report_activity_annotation`
-is emitted in every STA log to make missing internal activity visible. The
-input-only `activity.tcl` remains only as a manual fallback in `sta45.tcl`.
-
-The old 270 MHz values (79.06 mW Dhrystone and 92.07 mW Minesweeper for the
-gated build) must therefore not be used to claim that gating increases power;
-they were produced before internal clock activity was available. A fresh
-45 nm run is required to populate the corrected mW/GHz values. Routing,
-clock-tree synthesis, SRAM macros and backing RAM remain excluded, and the
-clock limit is still a pre-layout model with little margin.
+The current flow maps one gated netlist and uses workload traces for both clock scenarios. Run #21 replaced the legacy power comparison with the estimates in the tracker above. The full-clock case forces clock activity for the power model. It retains the gate cells and the original functional trace. Routing, clock-tree synthesis, SRAM macros and backing RAM are excluded.
 
 ## Design inspiration
 
