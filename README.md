@@ -7,7 +7,7 @@
 Open the newest run and select **ppa45** for the active step, elapsed time and log. The badge updates through GitHub and may lag behind the run list.
 
 **[Run #22](https://github.com/trkonduri/rush32-ooo/actions/runs/53224500777) · Five-wide timing experiment**  
-Select **Five-wide parallel issue without ALU chaining** in the 45 nm workflow to reproduce it. The build sets `BYPASS_DEPTH=0` for both RTL and mapping. It ranks ready ROB entries by age in parallel and removes same-cycle ALU-to-ALU and ALU-to-LSU dependencies. This may cost IPC. Compare setup and hold at the same 270 MHz constraint before promoting this configuration. The default remains depth 5. The workflow badge tracks job completion, not timing closure.
+Select **Five-wide parallel issue without ALU chaining** in the 45 nm workflow to reproduce it. The build sets `BYPASS_DEPTH=0` for both RTL and mapping. It ranks ready ROB entries by age in parallel and removes same-cycle ALU-to-ALU and ALU-to-LSU dependencies. The RV32G Dhrystone test passed 1,000 iterations and matched all 754,423 retirements. The measured region retired 753,024 instructions in 283,137 cycles at **2.65957 IPC**, down 2.83% from 2.73705. The candidate needs a 2.91% frequency gain to match baseline throughput. Compare setup and hold at the same 270 MHz constraint before promoting this configuration. The default remains depth 5. The badge tracks job completion. Use the reported setup and hold slacks to assess timing closure.
 
 **[Run #21](https://github.com/trkonduri/rush32-ooo/actions/runs/53218133817) · [c6e3d65](https://github.com/trkonduri/rush32-ooo/commit/c6e3d65) · OpenSTA replay passed in 12 min 5 s**
 
