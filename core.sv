@@ -416,6 +416,30 @@ module core #(
       end
     end
   end
+  // With no same-cycle ALU bypass, eligibility is independent of earlier
+  // grants. Rotate once into ROB age order and rank ready entries in parallel.
+  // The original path remains available for dependent issue experiments.
+  if (BYPASS_DEPTH == 0) begin : parallel_issue
+    wire [N-1:0] eligible = valid & awake & ~memory & ~done;
+    wire [N-1:0] ordered = (eligible >> head) | (eligible << T'(-head));
+    wire [T:0] rank_before [0:N-1];
+    assign rank_before[0]='0;
+    for (genvar a=1; a<N; a++) begin : ranks
+      assign rank_before[a]=CW'($countones(ordered[a-1:0]));
+    end
+    always_comb begin : grant
+      v='0;
+      for (int lane=0; lane<W; lane++) begin
+        e[lane]='0;
+        for (int a=0; a<N; a++) begin
+          if (!serial && ordered[a] && rank_before[a]==CW'(lane)) begin
+            v[lane]=1'b1;
+            e[lane]=e[lane] | (head + T'(a));
+          end
+        end
+      end
+    end
+  end else begin : chained_issue
   always_comb begin : schedule
     logic [T-1:0] k; logic aok,bok; logic [W-1:0] free_one;
     
@@ -441,6 +465,7 @@ module core #(
         end
       end
     end
+  end
   end
   assign issue[0]=run && v[0];
   assign issue[1]=W>1 ? run && v[1] : 0;
