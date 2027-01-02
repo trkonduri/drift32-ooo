@@ -3,6 +3,10 @@ name: 45nm PPA
 on:
   workflow_dispatch:
     inputs:
+      timing_profile:
+        description: Five-wide parallel issue without ALU chaining
+        type: boolean
+        default: false
       replay18:
         description: Replay 270 MHz STA from run 18 only (fd1d834)
         type: boolean
@@ -17,6 +21,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 600  # GitHub-hosted jobs are capped at 360 minutes.
     steps:
+      - name: Reject incompatible profiles
+        if: inputs.timing_profile && inputs.replay18
+        run: exit 1
       - name: Check out source
         uses: actions/checkout@v4
 
@@ -148,6 +155,11 @@ jobs:
           done) &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          if [[ "${{ inputs.timing_profile }}" == true ]]; then
+            sed -i 's/WIDTH=5, BYPASS_DEPTH=5/WIDTH=5, BYPASS_DEPTH=0/' core.sv
+            grep -F 'WIDTH=5, BYPASS_DEPTH=0' core.sv
+            echo '### Parallel issue, BYPASS_DEPTH=0' >> "$GITHUB_STEP_SUMMARY"
+          fi
           make ppa45
           cat build45/*-comparison.txt >> "$GITHUB_STEP_SUMMARY"
 
@@ -157,6 +169,7 @@ jobs:
           for f in build45/*-270.log; do
             test -f "$f" || continue
             echo "$f (diagnostic only until all checks pass)"
+            grep -E 'Startpoint:|Endpoint:|worst slack|slack \(' "$f" || true
             tail -25 "$f"
           done
 
