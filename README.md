@@ -165,7 +165,7 @@ Minesweeper retires 256,205 instructions in the current run. The optimized five-
 
 Physical results cover the RV32I proxy only. The mapped baseline exceeds the historical 0.1433 mm² budget. Pending cells indicate missing measurements for individual intermediate versions. Rejected experiments included 8/16 KiB L2 variants (no cycle change), a 64-entry ROB (no cycle change), a retired global-history gshare predictor (615,069 cycles and 100,020 redirects), and full-word store-to-load forwarding (no Dhrystone cycle change). The published G build remains functionally checked in simulation. The G extension netlist is larger and is kept outside this educational synthesis proxy.
 
-![PPA and IPC trends](ppa-trends.svg)
+![PPA and IPC trends](ppa-trends.svg?v=5ff0dd3)
 
 Each dot represents one configuration in table order. Gaps indicate missing runs. The lower panels use the mapped RV32I baseline from runs #18 and #21. At 270 MHz the period budget is 3.704 ns. Subtracting setup slack of −21.506 ns gives an implied period of 25.210 ns (about 39.67 MHz for a single-cycle path). This estimate needs a new STA check at that period. Worst hold slack was +0.082 ns.
 
