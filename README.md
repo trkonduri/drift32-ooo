@@ -6,8 +6,29 @@
 
 Open the newest run and select **ppa45** for the active step, elapsed time and log. The badge updates through GitHub and may lag behind the run list.
 
-**[Run #22](https://github.com/trkonduri/rush32-ooo/actions/runs/53224500777) · Five-wide timing experiment**  
-Select **Five-wide parallel issue without ALU chaining** in the 45 nm workflow to reproduce it. The build sets `BYPASS_DEPTH=0` for both RTL and mapping. It ranks ready ROB entries by age in parallel and removes same-cycle ALU-to-ALU and ALU-to-LSU dependencies. The RV32G Dhrystone test passed 1,000 iterations and matched all 754,423 retirements. The measured region retired 753,024 instructions in 283,137 cycles at **2.65957 IPC**, down 2.83% from 2.73705. The candidate needs a 2.91% frequency gain to match baseline throughput. Compare setup and hold at the same 270 MHz constraint before promoting this configuration. The default remains depth 5. The badge tracks job completion. Use the reported setup and hold slacks to assess timing closure.
+### [Run #22](https://github.com/trkonduri/rush32-ooo/actions/runs/53224500777) · Five-wide parallel issue
+
+**Setup failed at 270 MHz. Hold passed.** The [workflow](https://github.com/trkonduri/rush32-ooo/actions/runs/53224500777/job/164822753704) completed in 1 h 47 min on commit [f120567](https://github.com/trkonduri/rush32-ooo/commit/f120567). All four [OpenSTA reports](https://github.com/trkonduri/rush32-ooo/actions/runs/53224500777/artifacts/18441025277) agree on timing. The default remains `BYPASS_DEPTH=5`.
+
+| Metric | Baseline (#18/#21) | Parallel issue (#22) | Change |
+| --- | ---: | ---: | ---: |
+| RV32I setup slack at 270 MHz | −21.506277 ns | −3.752298 ns | +17.753979 ns |
+| RV32I hold slack at 270 MHz | +0.081956 ns | +0.081954 ns | −0.000002 ns |
+| Nangate45 mapped cell area | 1.145463 mm² | 1.110367 mm² | −3.06% |
+| RV32G Dhrystone IPC | 2.73705 | 2.65957 | −2.83% |
+
+OpenSTA reports a failing register path from `_1506766_` to `_1486825_` and 14 max-slew violations. Subtracting setup slack from the 3.704 ns budget gives a **7.456 ns implied period** (about 134.12 MHz, up from 39.67 MHz). These are single-cycle pre-layout estimates. Neither frequency has been verified by a passing STA run. The RV32I estimate exceeds the 2.91% frequency gain needed to offset the RV32G IPC loss, but the different builds prevent a measured throughput claim.
+
+| RV32I workload | Gated mW | Full clock mW | Gated mW/GHz | Full clock mW/GHz | Savings vs full clock |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dhrystone | 171.69 | 297.93 | 635.90 | 1,103.43 | 42.37% |
+| Minesweeper | 139.25 | 265.68 | 515.73 | 983.98 | 47.59% |
+
+These are OpenSTA estimates at the 270 MHz target on one mapped netlist. Gated power fell 7.68% on Dhrystone and 8.88% on Minesweeper compared with the gated baseline.
+
+To reproduce, select **Five-wide parallel issue without ALU chaining** in the 45 nm workflow. The build sets `BYPASS_DEPTH=0` for RTL and mapping, ranks ready ROB entries by age in parallel and removes same-cycle ALU-to-ALU and ALU-to-LSU forwarding. The RV32G Dhrystone test passed 1,000 iterations and matched all 754,423 retirements. The measured region retired 753,024 instructions in 283,137 cycles.
+
+### Baseline with same-cycle forwarding
 
 **[Run #21](https://github.com/trkonduri/rush32-ooo/actions/runs/53218133817) · [c6e3d65](https://github.com/trkonduri/rush32-ooo/commit/c6e3d65) · OpenSTA replay passed in 12 min 5 s**
 
